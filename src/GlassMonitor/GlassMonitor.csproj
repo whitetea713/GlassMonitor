@@ -35,6 +35,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />
@@ -79,6 +80,8 @@
     <Compile Include="CpuTopology.cs" />
     <Compile Include="Display.cs" />
     <Compile Include="GpuSelection.cs" />
+    <Compile Include="EnhancedClient.cs" />
+    <Compile Include="..\Shared\HostInstallation.cs"><Link>Shared\HostInstallation.cs</Link></Compile>
     <Compile Include="GpuMonitor.cs" />
     <Compile Include="Nvml.cs" />
     <Compile Include="..\Shared\CpuSources.cs"><Link>Shared\CpuSources.cs</Link></Compile>

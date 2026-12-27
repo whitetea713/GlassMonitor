@@ -52,6 +52,7 @@ namespace GlassMonitor
         public readonly SecurityIdentifier Owner;
         public readonly string Name;
         public readonly bool Simulated;
+        public string Pulse { get { return Name + ".Client"; } }
         public string Gate { get { return Name + ".Gate"; } }
 
         public SensorChannel(Guid testId)

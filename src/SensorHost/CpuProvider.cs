@@ -51,9 +51,12 @@ namespace GlassMonitor
             return entries.ToArray();
         }
 
-        public static int Run(bool probe)
+        public static int Run(bool probe, ClientLease lease = null)
         {
             using (var publisher = new SensorPublisher(new SensorChannel(Guid.Empty)))
+            // A wedged provider cannot outlive the widget indefinitely. Only our own
+            // scheduled process exits, never another monitor or a development probe.
+            using (var watchdog = lease == null ? null : new Timer(_ => Environment.Exit(4), null, 30000, Timeout.Infinite))
             using (var stop = new ManualResetEvent(false))
             {
                 var computer = new Computer { IsCpuEnabled = true };
@@ -78,9 +81,11 @@ namespace GlassMonitor
                     {
                         // Anchor starts to the monotonic clock. Skip missed slots after a stall.
                         if (stop.WaitOne((int)Math.Max(0, deadline - clock.ElapsedMilliseconds))) break;
+                        if (lease != null && !lease.Alive()) break;
                         var now = DateTime.UtcNow;
                         var entries = Read(cpu, now, probe);
                         publisher.Publish(now, entries);
+                        if (watchdog != null) watchdog.Change(30000, Timeout.Infinite);
                         long elapsed = clock.ElapsedMilliseconds;
                         deadline = Math.Max(deadline + 1000, (elapsed / 1000 + 1) * 1000);
                         if (probe)

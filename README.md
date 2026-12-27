@@ -1,6 +1,10 @@
-# Glass Monitor · Basic 0.2.0 preview
+# Glass Monitor · 0.2.0 preview · Windows x64
 
 Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。使用 Windows 系统计数器，按需读取显卡驱动自带的 NVML。基础版 NuGet 依赖为 0，构建和运行无需联网、管理员权限、额外的硬件访问驱动或计划任务。
+
+## 发行包
+
+运行 packaging\Build.ps1 生成基础版、可选增强版和 SHA-256 校验清单。增强版默认关闭，需明确运行 EnhancedSetup.exe 完成一次同账户管理员授权。此后卡片仍以普通权限运行，登录启动沿用右键菜单开关。完整安装、移除、升级、验收及限制见 [部署说明](docs/Deployment.md)。
 
 ## 构建
 
@@ -42,7 +46,7 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 ## 工程结构
 
-解决方案包含独立构建的 GlassMonitor 和 SensorHost。基础版仍可单独分发，默认不启动或轮询 SensorHost。增强模式须分别显式启动 SensorHost.exe --cpu 和 GlassMonitor.exe --enhanced。仅在新进程生效，未增加设置项，不写入自启参数。详见 [SensorHost、来源对照与验证](docs/SensorHost.md)。
+解决方案包含独立构建的 GlassMonitor 和 SensorHost。基础版仍可单独分发，默认不启动或轮询 SensorHost。开发版可分别显式启动 SensorHost.exe --cpu 和 GlassMonitor.exe --enhanced。仅在新进程生效。通过命令行显式启用后再设置登录启动会保留该参数。详见 [SensorHost、来源对照与验证](docs/SensorHost.md)。
 
 界面项目使用 partial class Glass 划分窗口职责，保留原有绘制方式和菜单 XAML。
 
@@ -69,4 +73,4 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 双卡机器可用 tests\Smoke.ps1 -CycleGpu 在独立便携测试目录中循环切换每张显卡，再返回自动模式。该选项会延长测试时间，每次切换后等待 4 秒。
 
-正式发行前还需在从未安装任何传感器组件的干净 Windows 电脑上运行一次，确认无 UAC、无新增后台任务、数据随负载变化、退出无残留。当前工程用于基础版验证，未签名。
+正式发行前还需在从未安装任何传感器组件的干净 Windows 电脑上运行一次，确认无 UAC、无新增后台任务、数据随负载变化、退出无残留。当前为未签名预览版。

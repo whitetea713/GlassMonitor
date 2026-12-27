@@ -140,6 +140,7 @@ namespace GlassMonitor
             Closed += delegate
             {
                 timer.Stop();
+                if (enhanced != null) enhanced.Dispose();
                 if (!pending)
                 {
                     passive.Close();
@@ -199,8 +200,7 @@ namespace GlassMonitor
         [DllImport("user32")]
         static extern IntPtr GetWindow(IntPtr w, int flag);
         bool desktop, hover;
-        readonly SensorReader enhanced = Array.IndexOf(Environment.GetCommandLineArgs(), "--enhanced") >= 0
-            ? new SensorReader() : null;
+        readonly EnhancedClient enhanced = EnhancedClient.Open();
 
         static double EnhancedValue(SensorSnapshot frame, Metric metric, Unit unit, DateTime now)
         {

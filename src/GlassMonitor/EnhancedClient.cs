@@ -1,0 +1,83 @@
+﻿using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+
+namespace GlassMonitor
+{
+    internal sealed class EnhancedClient : IDisposable
+    {
+        readonly SensorReader reader = new SensorReader();
+        readonly EventWaitHandle pulse;
+        readonly Action requestStart;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        internal readonly RetrySchedule Retry = new RetrySchedule();
+        int pending;
+        volatile bool closed;
+
+        internal static EnhancedClient Open()
+        {
+            try
+            {
+                bool manual = Array.IndexOf(Environment.GetCommandLineArgs(), "--enhanced") >= 0;
+                bool bundle = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "enhanced.flag"));
+                if (!manual && !bundle) return null;
+                if (File.Exists(HostInstallation.Image)) return new EnhancedClient(HostInstallation.RequestStart);
+                return manual ? new EnhancedClient(null) : null;
+            }
+            catch (Exception) { return null; } // A missing/unusable optional helper must not block startup.
+        }
+
+        internal EnhancedClient(Action start)
+        {
+            requestStart = start;
+            if (start != null)
+                pulse = new EventWaitHandle(false, EventResetMode.AutoReset, new SensorChannel(Guid.Empty).Pulse);
+        }
+
+        public SensorSnapshot Collect(DateTime now)
+        {
+            if (pulse != null) pulse.Set();
+            var snapshot = reader.Collect(now);
+            if (pulse != null && !closed && Retry.Due(snapshot.State, clock.ElapsedMilliseconds) &&
+                Interlocked.CompareExchange(ref pending, 1, 0) == 0)
+            {
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    try { if (!closed) requestStart(); }
+                    catch (Exception e) { Trace.WriteLine(e.Message); }
+                    finally { Interlocked.Exchange(ref pending, 0); }
+                });
+            }
+            return snapshot;
+        }
+
+        public void Dispose()
+        {
+            closed = true;
+            if (pulse != null) pulse.Dispose();
+        }
+    }
+
+    internal sealed class RetrySchedule
+    {
+        long next, healthySince = -1;
+        int delay = 5000;
+
+        public bool Due(LinkState state, long now)
+        {
+            if (state == LinkState.Ready)
+            {
+                if (healthySince < 0) healthySince = now;
+                if (now - healthySince >= 30000) { delay = 5000; next = 0; }
+                return false;
+            }
+            if (state != LinkState.Offline) return false;
+            healthySince = -1;
+            if (now < next) return false;
+            next = now + delay;
+            delay = Math.Min(delay * 2, 60000);
+            return true;
+        }
+    }
+}

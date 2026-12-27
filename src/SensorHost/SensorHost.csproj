@@ -42,6 +42,7 @@
     </Content>
     <None Include="Restore.ps1" />
     <None Include="dependencies.json" />
+    <Compile Include="ClientLease.cs" />
     <Compile Include="CpuProvider.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="SensorPublisher.cs" />

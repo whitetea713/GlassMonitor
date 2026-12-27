@@ -130,7 +130,8 @@ namespace GlassMonitor
         {
             get
             {
-                return "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\"";
+                return "\"" + System.Reflection.Assembly.GetExecutingAssembly().Location + "\"" +
+                    (Array.IndexOf(Environment.GetCommandLineArgs(), "--enhanced") >= 0 ? " --enhanced" : "");
             }
         }
 

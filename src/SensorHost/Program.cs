@@ -12,6 +12,16 @@ namespace GlassMonitor
         // One static sample makes timeout behavior observable without any hardware provider.
         static int Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--managed")
+            {
+                try
+                {
+                    var lease = new ClientLease();
+                    if (!lease.Alive()) return 3;
+                    return CpuProvider.Run(false, lease);
+                }
+                catch (Exception) { return 1; }
+            }
             if (args.Length == 1 && (args[0] == "--cpu" || args[0] == "--probe"))
             {
                 try { return CpuProvider.Run(args[0] == "--probe"); }
