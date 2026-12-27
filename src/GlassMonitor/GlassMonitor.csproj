@@ -1,0 +1,89 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
+    <Platform Condition="'$(Platform)'==''">x64</Platform>
+    <ProjectGuid>{C8AB53B7-0E26-4402-8629-84FBDB959A3C}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>GlassMonitor</RootNamespace>
+    <AssemblyName>GlassMonitor</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ApplicationManifest>Glass.manifest</ApplicationManifest>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <WarningLevel>4</WarningLevel>
+    <FrameworkDir64>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</FrameworkDir64>
+    <WinMetadata>$(SystemRoot)\System32\WinMetadata</WinMetadata>
+  </PropertyGroup>
+  <!-- Offline fallback for Windows with the in-box compiler but no developer pack. -->
+  <PropertyGroup Condition="!Exists('$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8\mscorlib.dll')">
+    <FrameworkPathOverride>$(FrameworkDir64)</FrameworkPathOverride>
+    <_TargetFrameworkDirectories>$(FrameworkDir64);$(FrameworkDir64)\WPF</_TargetFrameworkDirectories>
+    <_FullFrameworkReferenceAssemblyPaths>$(_TargetFrameworkDirectories)</_FullFrameworkReferenceAssemblyPaths>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <Optimize>true</Optimize>
+    <DebugType>none</DebugType>
+    <DefineConstants>TRACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics.Vectors">
+      <HintPath>$(FrameworkDir64)\System.Numerics.Vectors.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Runtime">
+      <HintPath>$(FrameworkDir64)\System.Runtime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Runtime.WindowsRuntime">
+      <HintPath>$(FrameworkDir64)\System.Runtime.WindowsRuntime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="System.Runtime.InteropServices.WindowsRuntime">
+      <HintPath>$(FrameworkDir64)\System.Runtime.InteropServices.WindowsRuntime.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows.Foundation">
+      <HintPath>$(WinMetadata)\Windows.Foundation.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows.UI">
+      <HintPath>$(WinMetadata)\Windows.UI.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Windows.Graphics">
+      <HintPath>$(WinMetadata)\Windows.Graphics.winmd</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Adapters.cs" />
+    <Compile Include="App.cs" />
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="Backdrop.cs" />
+    <Compile Include="CoreBars.cs" />
+    <Compile Include="CpuMonitor.cs" />
+    <Compile Include="CpuTopology.cs" />
+    <Compile Include="Display.cs" />
+    <Compile Include="GpuMonitor.cs" />
+    <Compile Include="Settings.cs" />
+    <Compile Include="WidgetMenu.cs" />
+    <Compile Include="WidgetRenderer.cs" />
+    <Compile Include="WidgetWindow.cs" />
+    <None Include="Glass.manifest" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

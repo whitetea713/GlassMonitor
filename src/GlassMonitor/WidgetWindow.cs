@@ -1,0 +1,268 @@
+﻿using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.IO;
+
+namespace GlassMonitor
+{
+    internal partial class Glass : Window
+    {
+        [DllImport("user32")]
+        static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, int flags);
+        [DllImport("user32")]
+        static extern int GetWindowLong(IntPtr w, int n);
+        [DllImport("user32")]
+        static extern int SetWindowLong(IntPtr w, int n, int v);
+        IntPtr hw;
+        long idle, total;
+        double[] cpu = new double[60], graphics = new double[60];
+        double ram, ramMax, vram, vramMax;
+        string temp = "", power = "";
+        int samples;
+        bool locked;
+        volatile bool clocksReady;
+        public Glass()
+        {
+            Title = "Glass Monitor";
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            AllowsTransparency = true;
+            Background = Brushes.Transparent;
+            ShowInTaskbar = false;
+            ShowActivated = false;
+            Width = 254;
+            Height = 180;
+            Opacity = .61;
+            Home();
+            bars = Inventory();
+            PlaceBars();
+            BindBars();
+            LoadSettings();
+            cpu[59] = graphics[59] = -1;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    InitClocks();
+                }
+                catch
+                {
+                    query = IntPtr.Zero;
+                }
+
+                clocksReady = true;
+            });
+            PollAdapters();
+            MouseEnter += delegate
+            {
+                ResumeHover();
+                Tone();
+            };
+            MouseLeave += delegate
+            {
+                hover = false;
+                Tone();
+            };
+            MouseRightButtonUp += delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
+            {
+                e.Handled = true;
+                ShowMenu();
+            };
+            MouseLeftButtonDown += delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
+            {
+                if (inMenu)
+                {
+                    e.Handled = true;
+                    Dismiss();
+                    return;
+                }
+
+                if (quiet && DateTime.UtcNow.Ticks - closedAt < 1200000)
+                {
+                    e.Handled = true;
+                    return;
+                }
+
+                quiet = false;
+                Tone();
+                if (!locked)
+                {
+                    dragging = true;
+                    try
+                    {
+                        DragMove();
+                    }
+                    catch
+                    {
+                    }
+                    finally
+                    {
+                        dragging = false;
+                    }
+
+                    KeepCard();
+                    Save();
+                    RefreshDisplay();
+                }
+
+                Bottom();
+            };
+            SourceInitialized += delegate
+            {
+                hw = new WindowInteropHelper(this).Handle;
+                HwndSource.FromHwnd(hw).AddHook(ScreenChange);
+                SetWindowLong(hw, -20, GetWindowLong(hw, -20) | 128 | 0x08000000);
+                Bottom();
+            };
+            DispatcherTimer timer = new DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(1)
+            };
+            DpiChanged += delegate
+            {
+                resetGlass = true;
+                RefreshDisplay();
+            };
+            SizeChanged += delegate
+            {
+                SyncLayer();
+            };
+            Loaded += delegate
+            {
+                RestoreScreen();
+                KeepCard();
+                if (!File.Exists(pref))
+                    Save();
+                InitLayer();
+                Read();
+                Bottom();
+                timer.Start();
+            };
+            LocationChanged += delegate
+            {
+                SyncLayer();
+            };
+            StateChanged += delegate
+            {
+                SyncLayer();
+            };
+            Closed += delegate
+            {
+                timer.Stop();
+                if (!pending)
+                    passive.Close();
+                if (clocksReady && query != IntPtr.Zero)
+                    PdhCloseQuery(query);
+                if (pane != IntPtr.Zero)
+                {
+                    pane = IntPtr.Zero;
+                    layer.Close();
+                }
+            };
+            timer.Tick += delegate
+            {
+                if (WindowState == WindowState.Minimized)
+                {
+                    WindowState = WindowState.Normal;
+                    Bottom();
+                }
+
+                Read();
+            };
+        }
+
+        void Read()
+        {
+            long i, k, u;
+            GetSystemTimes(out i, out k, out u);
+            Array.Copy(cpu, 1, cpu, 0, 59);
+            Array.Copy(graphics, 1, graphics, 0, 59);
+            cpu[59] = total == 0 || k + u <= total ? -1 : Math.Max(0, Math.Min(100, 100 - 100.0 * (i - idle) / (k + u - total)));
+            idle = i;
+            total = k + u;
+            long[] m = new long[8];
+            m[0] = 64;
+            GlobalMemoryStatusEx(m);
+            ramMax = m[1] / 1073741824.0;
+            ram = (m[1] - m[2]) / 1073741824.0;
+            Video();
+            Fit();
+            PollAdapters();
+            samples = Math.Min(60, samples + 1);
+            Clocks();
+            Tone();
+        }
+
+        [DllImport("user32")]
+        static extern IntPtr GetForegroundWindow();
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        static extern int GetClassName(IntPtr w, System.Text.StringBuilder s, int n);
+        [DllImport("user32")]
+        static extern IntPtr GetWindow(IntPtr w, int flag);
+        bool desktop, hover;
+        string cpuT = "—", cpuW = "—";
+        [DllImport("user32")]
+        static extern IntPtr WindowFromPoint(XY pt);
+        void Tone()
+        {
+            if (inMenu)
+                return;
+            XY p;
+            hover = !quiet && GetCursorPos(out p) && WindowFromPoint(p) == hw;
+            if (!hover && targetBar != null)
+                HideBar();
+            var s = new System.Text.StringBuilder(100);
+            IntPtr w = GetForegroundWindow();
+            GetClassName(w, s, 100);
+            bool active = s.ToString() == "WorkerW" || s.ToString() == "Progman";
+            if (active && !desktop && w != hw && GetWindow(w, 3) == hw)
+                SetWindowPos(hw, GetWindow(w, 2), 0, 0, 0, 0, 19);
+            if (!active && desktop)
+                Bottom();
+            if (active != desktop && active)
+                SyncLayer();
+            desktop = active;
+            Transition();
+            InvalidateVisual();
+        }
+
+        static readonly DependencyProperty TintProperty = DependencyProperty.Register("Tint", typeof(double), typeof(Glass), new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+        double Tint
+        {
+            get
+            {
+                return (double)GetValue(TintProperty);
+            }
+        }
+
+        bool lastHover;
+        void Transition()
+        {
+            if (hover == lastHover)
+                return;
+            lastHover = hover;
+            var duration = TimeSpan.FromMilliseconds(SystemParameters.ClientAreaAnimation ? (hover ? 145 : 225) : 0);
+            var curve = new System.Windows.Media.Animation.CubicEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+            };
+            BeginAnimation(TintProperty, new System.Windows.Media.Animation.DoubleAnimation(hover ? 1 : 0, duration) { EasingFunction = curve });
+            BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(hover ? 1 : .61, duration) { EasingFunction = curve });
+        }
+
+        string Accent(string vivid)
+        {
+            if (Tint == 0)
+                return "DFE8F0";
+            if (Tint == 1)
+                return vivid;
+            Color a = C("DFE8F0"), b = C(vivid);
+            double f = Tint;
+            return string.Format("{0:X2}{1:X2}{2:X2}", (byte)(a.R + (b.R - a.R) * f), (byte)(a.G + (b.G - a.G) * f), (byte)(a.B + (b.B - a.B) * f));
+        }
+    }
+}

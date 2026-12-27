@@ -1,0 +1,449 @@
+﻿using System;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace GlassMonitor
+{
+    internal partial class Glass : Window
+    {
+        string headerKey;
+        void GpuHeader()
+        {
+            if (controls == null)
+                return;
+            var item = Option(4);
+            item.Visibility = devices.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (current == null)
+                return;
+            string key = chosen + "|" + current.card.Id + "|" + current.power;
+            if (headerKey == key)
+                return;
+            headerKey = key;
+            var lines = new StackPanel();
+            var auto = chosen == "" || chosen != current.card.Id;
+            string status = current.asleep ? "休眠" : current.power == 1 ? "运行" : "状态未知";
+            lines.Children.Add(new TextBlock { Text = "GPU  " + (auto ? "自动" : current.Mode) + " · " + status, FontSize = 11.4 });
+            lines.Children.Add(new TextBlock { Text = current.card.Name.Replace("NVIDIA GeForce ", "").Replace("Intel(R) ", "Intel ").Replace("AMD Radeon ", "Radeon "), FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
+            item.Header = lines;
+        }
+
+        void CycleGpu()
+        {
+            int i = Array.FindIndex(devices, delegate (Frame f)
+            {
+                return f.card.Id == chosen;
+            }) + 1;
+            string id = i >= devices.Length ? "" : devices[i].card.Id;
+            try
+            {
+                WriteSetting(DeviceFile, id);
+                chosen = id;
+            }
+            catch (Exception e)
+            {
+                MessageBox.Show(e.Message);
+                return;
+            }
+
+            SelectCard(true);
+            GpuHeader();
+            InvalidateVisual();
+        }
+
+        const string MenuDesign = @"<ContextMenu xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
+ xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml""
+ FontFamily=""Microsoft YaHei UI"" FontSize=""12.5"" Foreground=""#F6F9FD""
+ HasDropShadow=""False"" SnapsToDevicePixels=""True"" UseLayoutRounding=""True""
+ Width=""206"" FocusVisualStyle=""{x:Null}"" TextOptions.TextFormattingMode=""Ideal"">
+ <ContextMenu.Template>
+  <ControlTemplate TargetType=""ContextMenu"">
+   <Grid Background=""Transparent"">
+    <Border CornerRadius=""15"" Margin=""9,7,9,11"" Background=""#80070D17"">
+     <Border.Effect><DropShadowEffect BlurRadius=""14"" ShadowDepth=""3"" Opacity=""0.38"" Color=""#040810""/></Border.Effect>
+    </Border>
+    <Border CornerRadius=""15"" Margin=""9,7,9,11"" BorderThickness=""0.8"" Padding=""5"">
+     <Border.BorderBrush>
+      <LinearGradientBrush StartPoint=""0,0"" EndPoint=""0.35,1""><GradientStop Offset=""0"" Color=""#60FFFFFF""/><GradientStop Offset=""1"" Color=""#1FFFFFFF""/></LinearGradientBrush>
+     </Border.BorderBrush>
+     <Border.Background>
+      <LinearGradientBrush StartPoint=""0,0"" EndPoint="".55,1""><GradientStop Offset=""0"" Color=""#B9324355""/><GradientStop Offset=""1"" Color=""#BE161F2C""/></LinearGradientBrush>
+     </Border.Background>
+     <ItemsPresenter/>
+    </Border>
+   </Grid>
+  </ControlTemplate>
+ </ContextMenu.Template>
+ <ContextMenu.Resources>
+  <Style TargetType=""Separator"" x:Key=""{x:Static MenuItem.SeparatorStyleKey}"">
+   <Setter Property=""Template""><Setter.Value><ControlTemplate TargetType=""Separator"">
+    <Border Height=""0.8"" Margin=""9,4"" Background=""#23E8F1FC""/>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style TargetType=""MenuItem"">
+   <Setter Property=""Foreground"" Value=""#F1F5FB""/>
+   <Setter Property=""FocusVisualStyle"" Value=""{x:Null}""/>
+   <Setter Property=""Template"">
+    <Setter.Value>
+     <ControlTemplate TargetType=""MenuItem"">
+      <Border x:Name=""tile"" Background=""Transparent"" CornerRadius=""9"" Height=""33"" Padding=""9,0"">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width=""27""/><ColumnDefinition/><ColumnDefinition Width=""28""/></Grid.ColumnDefinitions>
+        <Path x:Name=""sigil"" Data=""{Binding Icon,RelativeSource={RelativeSource TemplatedParent}}"" Stroke=""#CBD8E6"" StrokeThickness=""1.35"" StrokeLineJoin=""Round"" StrokeStartLineCap=""Round"" StrokeEndLineCap=""Round"" Width=""18"" Height=""18"" VerticalAlignment=""Center"" HorizontalAlignment=""Left""/>
+        <ContentPresenter ContentSource=""Header"" Grid.Column=""1"" VerticalAlignment=""Center"" RecognizesAccessKey=""True""/>
+        <Path x:Name=""cycle"" Grid.Column=""2"" Stroke=""#C9E1EF"" StrokeThickness=""1.2"" Data=""M1 5 L5 1 L9 5 M1 9 L5 13 L9 9"" HorizontalAlignment=""Center"" VerticalAlignment=""Center"" Visibility=""Collapsed""/>
+        <Border x:Name=""track"" Grid.Column=""2"" CornerRadius=""8"" Width=""26"" Height=""15"" Background=""#4ABBC9DA"" Visibility=""Collapsed"">
+         <Ellipse x:Name=""knob"" Height=""11"" Width=""11"" Margin=""2,0"" HorizontalAlignment=""Left"" Fill=""#F2FAFF""/>
+        </Border>
+       </Grid>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property=""Tag"" Value=""device""><Setter TargetName=""cycle"" Property=""Visibility"" Value=""Visible""/><Setter TargetName=""tile"" Property=""Height"" Value=""39""/></Trigger>
+       <Trigger Property=""IsCheckable"" Value=""True""><Setter TargetName=""track"" Property=""Visibility"" Value=""Visible""/></Trigger>
+       <Trigger Property=""IsChecked"" Value=""True"">
+        <Setter TargetName=""track"" Property=""Background"" Value=""#86D4FA""/>
+        <Setter TargetName=""knob"" Property=""Fill"" Value=""#152A3C""/>
+        <Setter TargetName=""knob"" Property=""HorizontalAlignment"" Value=""Right""/>
+       </Trigger>
+       <Trigger Property=""IsHighlighted"" Value=""True"">
+        <Setter TargetName=""tile"" Property=""Background"" Value=""#337CCAFC""/>
+        <Setter TargetName=""sigil"" Property=""Stroke"" Value=""#9DDEFF""/>
+        <Setter Property=""Foreground"" Value=""White""/>
+       </Trigger>
+       <MultiTrigger><MultiTrigger.Conditions>
+        <Condition Property=""Tag"" Value=""quit""/><Condition Property=""IsHighlighted"" Value=""True""/>
+       </MultiTrigger.Conditions>
+        <Setter TargetName=""tile"" Property=""Background"" Value=""#24FF867B""/>
+        <Setter TargetName=""sigil"" Property=""Stroke"" Value=""#FFB0A5""/>
+        <Setter Property=""Foreground"" Value=""#FFD4CE""/>
+       </MultiTrigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </ContextMenu.Resources>
+ <MenuItem Header=""锁定位置"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Header=""移回右上角""/>
+ <Separator/>
+ <MenuItem Header=""登录后自动启动"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Header=""GPU"" Tag=""device"" StaysOpenOnClick=""True""/>
+ <Separator/>
+ <MenuItem Header=""退出小组件"" Tag=""quit""/>
+</ContextMenu>";
+        XY menuPoint, restPoint;
+        Bounds menuArea;
+        double menuScale;
+        bool quiet;
+        long closedAt;
+        static XY MenuLocation(XY at, Bounds area, int w, int h, double scale)
+        {
+            int margin = (int)Math.Ceiling(8 * scale);
+            int x = at.x - (int)Math.Round(6 * scale), y = at.y - (int)Math.Round(4 * scale);
+            if (x + w > area.right - margin)
+                x = at.x - w + (int)Math.Round(6 * scale);
+            if (y + h > area.bottom - margin)
+                y = at.y - h + (int)Math.Round(8 * scale);
+            return new XY
+            {
+                x = Keep(x, area.left, area.right, w, margin),
+                y = Keep(y, area.top, area.bottom, h, margin)
+            };
+        }
+
+        void PositionMenu(XY at)
+        {
+            menuPoint = at;
+            IntPtr mon = MonitorFromPoint(at, 2);
+            menuArea = WorkBounds(mon);
+            menuScale = MonitorScale(mon);
+        }
+
+        System.Windows.Controls.Primitives.CustomPopupPlacement[] PlacePopup(Size popup, Size target, Point offset)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            XY dest = MenuLocation(menuPoint, menuArea, (int)Math.Round(popup.Width), (int)Math.Round(popup.Height), menuScale);
+            Point origin = PointToScreen(new Point(0, 0));
+            return new[]
+            {
+                new System.Windows.Controls.Primitives.CustomPopupPlacement(new Point(dest.x - origin.X, dest.y - origin.Y), System.Windows.Controls.Primitives.PopupPrimaryAxis.None)
+            };
+        }
+
+        void Dismiss()
+        {
+            if (!inMenu)
+                return;
+            HideBar();
+            if (controls.IsOpen)
+                controls.IsOpen = false;
+        }
+
+        void ResumeHover()
+        {
+            if (!quiet || inMenu)
+                return;
+            XY p;
+            if (GetCursorPos(out p) && (Math.Abs(p.x - restPoint.x) > 3 || Math.Abs(p.y - restPoint.y) > 3))
+            {
+                quiet = false;
+                Tone();
+            }
+        }
+
+        bool inMenu;
+        ContextMenu controls;
+        Window menuLayer;
+        Backdrop menuFrost;
+        int menuStyle;
+        MenuItem Option(int n)
+        {
+            return (MenuItem)controls.Items[n];
+        }
+
+        static Geometry Padlock(bool closed)
+        {
+            return Geometry.Parse("M5,8 H13 Q15,8 15,10 V14 Q15,16 13,16 H5 Q3,16 3,14 V10 Q3,8 5,8 M9,11 V13 " + (closed ? "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5 V8" : "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5"));
+        }
+
+        void BuildMenu()
+        {
+            controls = (ContextMenu)System.Windows.Markup.XamlReader.Parse(MenuDesign);
+            controls.PlacementTarget = this;
+            // Calculate placement with the measured popup size before the first visible frame.
+            controls.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
+            controls.CustomPopupPlacementCallback = PlacePopup;
+            controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
+            Option(1).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
+            Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
+            Option(6).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
+            Option(4).Click += delegate
+            {
+                CycleGpu();
+            };
+            Option(0).Click += delegate
+            {
+                bool before = locked;
+                locked = Option(0).IsChecked;
+                if (!Save())
+                {
+                    locked = before;
+                    Option(0).IsChecked = before;
+                }
+
+                Option(0).Icon = Padlock(locked);
+            };
+            Option(1).Click += delegate
+            {
+                Home();
+                Save();
+            };
+            Option(3).Click += delegate
+            {
+                try
+                {
+                    using (RegistryKey k = Registry.CurrentUser.CreateSubKey(runKey))
+                    {
+                        if (Option(3).IsChecked)
+                            k.SetValue(runValue, startupCmd);
+                        else if (AutoRun())
+                            k.DeleteValue(runValue, false);
+                    }
+                }
+                catch (Exception e)
+                {
+                    MessageBox.Show(e.Message);
+                }
+
+                Option(3).IsChecked = AutoRun();
+            };
+            Option(6).Click += delegate
+            {
+                controls.IsOpen = false;
+                Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
+            };
+            controls.PreviewKeyDown += delegate (object sender, System.Windows.Input.KeyEventArgs e)
+            {
+                if (e.Key == System.Windows.Input.Key.Escape)
+                {
+                    e.Handled = true;
+                    Dismiss();
+                }
+            };
+            controls.AddHandler(System.Windows.Input.Mouse.PreviewMouseDownOutsideCapturedElementEvent, new System.Windows.Input.MouseButtonEventHandler(delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
+            {
+                if (inMenu)
+                {
+                    e.Handled = true;
+                    Dismiss();
+                }
+            }), true);
+            controls.Opened += delegate
+            {
+                ShowMenuGlass();
+            };
+            controls.Closed += delegate
+            {
+                FinishMenu();
+            };
+            Deactivated += delegate
+            {
+                Dismiss();
+            };
+            Closing += delegate
+            {
+                if (controls.IsOpen)
+                    controls.IsOpen = false;
+                ClearMenuGlass();
+            };
+        }
+
+        void ShowMenuGlass()
+        {
+            if (!inMenu || !controls.IsOpen)
+                return;
+            try
+            {
+                var source = PresentationSource.FromVisual(controls) as HwndSource;
+                if (source == null)
+                    return;
+                var popup = controls.Parent as System.Windows.Controls.Primitives.Popup;
+                if (popup != null)
+                    popup.PopupAnimation = System.Windows.Controls.Primitives.PopupAnimation.None;
+                var dpi = VisualTreeHelper.GetDpi(controls);
+                double dx = dpi.DpiScaleX, dy = dpi.DpiScaleY;
+                int[] bounds = new int[4];
+                if (!GetWindowRect(source.Handle, bounds))
+                    return;
+                int width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
+                XY dest = MenuLocation(menuPoint, menuArea, width, height, dx);
+                if (dest.x != bounds[0] || dest.y != bounds[1])
+                {
+                    SetWindowPos(source.Handle, IntPtr.Zero, dest.x, dest.y, 0, 0, 1 | 4 | 16);
+                    GetWindowRect(source.Handle, bounds);
+                }
+
+                int x = bounds[0] + (int)Math.Ceiling(10 * dx), y = bounds[1] + (int)Math.Ceiling(8 * dy);
+                int w = bounds[2] - x - (int)Math.Ceiling(10 * dx), h = bounds[3] - y - (int)Math.Ceiling(12 * dy);
+                if (w < 1 || h < 1)
+                    return;
+                // Keep a single composition target for repeat opens, hidden between menu sessions.
+                if (menuLayer == null)
+                {
+                    menuLayer = new Window
+                    {
+                        Title = "Glass Menu Layer",
+                        WindowStyle = WindowStyle.None,
+                        ResizeMode = ResizeMode.NoResize,
+                        ShowActivated = false,
+                        ShowInTaskbar = false,
+                        Left = x / dx,
+                        Top = y / dy,
+                        Width = w / dx,
+                        Height = h / dy,
+                        AllowsTransparency = true,
+                        Background = Brushes.Transparent
+                    };
+                    var init = new WindowInteropHelper(menuLayer).EnsureHandle();
+                    SetWindowLong(init, -20, GetWindowLong(init, -20) | 128 | 32 | 0x08000000);
+                    menuFrost = new Backdrop(init, w, h, (float)(14 * dx));
+                }
+                else
+                {
+                    menuLayer.Width = w / dx;
+                    menuLayer.Height = h / dy;
+                    menuFrost.Resize(w, h, (float)(14 * dx));
+                }
+
+                var handle = new WindowInteropHelper(menuLayer).Handle;
+                menuFrost.Fade(0);
+                SetWindowPos(handle, IntPtr.Zero, x, y, w, h, 4 | 16);
+                menuLayer.Show();
+                SetWindowPos(handle, source.Handle, x, y, w, h, 16 | 0x200);
+            }
+            catch
+            {
+                ClearMenuGlass();
+            }
+            finally
+            {
+                if (inMenu && controls.IsOpen)
+                {
+                    controls.Opacity = 1;
+                    if (SystemParameters.ClientAreaAnimation)
+                        controls.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.68, 1, TimeSpan.FromMilliseconds(90)) { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+                    if (menuFrost != null)
+                        menuFrost.Fade(1);
+                }
+            }
+        }
+
+        void ClearMenuGlass()
+        {
+            if (menuLayer != null)
+            {
+                menuLayer.Close();
+                menuLayer = null;
+            }
+
+            menuFrost = null;
+        }
+
+        void FinishMenu()
+        {
+            if (!inMenu)
+                return;
+            HideBar();
+            closedAt = DateTime.UtcNow.Ticks;
+            quiet = GetCursorPos(out restPoint);
+            inMenu = false;
+            if (menuLayer != null)
+                menuLayer.Hide();
+            hover = false;
+            Transition();
+            if (!IsLoaded)
+                return;
+            SetWindowLong(hw, -20, menuStyle);
+            Bottom();
+            Tone();
+            Dispatcher.BeginInvoke(new Action(Tone), DispatcherPriority.ApplicationIdle);
+        }
+
+        void ShowMenu()
+        {
+            if (inMenu)
+                return;
+            HideBar();
+            if (controls == null)
+                BuildMenu();
+            GpuHeader();
+            Option(0).IsChecked = locked;
+            Option(0).Icon = Padlock(locked);
+            Option(3).IsChecked = AutoRun();
+            XY at;
+            if (!GetCursorPos(out at))
+                return;
+            PositionMenu(at);
+            menuStyle = GetWindowLong(hw, -20);
+            inMenu = true;
+            SetWindowLong(hw, -20, menuStyle & ~0x08000000);
+            SetForegroundWindow(hw);
+            SyncLayer();
+            try
+            {
+                controls.BeginAnimation(OpacityProperty, null);
+                controls.Opacity = 0;
+                controls.IsOpen = true;
+            }
+            catch (Exception error)
+            {
+                FinishMenu();
+                MessageBox.Show(error.Message, "Glass Monitor");
+            }
+        }
+    }
+}
