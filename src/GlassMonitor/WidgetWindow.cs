@@ -18,13 +18,11 @@ namespace GlassMonitor
         [DllImport("user32")]
         static extern int SetWindowLong(IntPtr w, int n, int v);
         IntPtr hw;
-        long idle, total;
         double[] cpu = new double[60], graphics = new double[60];
         double ram, ramMax, vram, vramMax;
         string temp = "", power = "";
         int samples;
         bool locked;
-        volatile bool clocksReady;
         public Glass()
         {
             Title = "Glass Monitor";
@@ -43,19 +41,8 @@ namespace GlassMonitor
             BindBars();
             LoadSettings();
             cpu[59] = graphics[59] = -1;
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                try
-                {
-                    InitClocks();
-                }
-                catch
-                {
-                    query = IntPtr.Zero;
-                }
-
-                clocksReady = true;
-            });
+            string[] roots = Array.ConvertAll(bars, bar => bar.Root());
+            ThreadPool.QueueUserWorkItem(delegate { system.Initialize(roots); });
             PollAdapters();
             MouseEnter += delegate
             {
@@ -154,9 +141,11 @@ namespace GlassMonitor
             {
                 timer.Stop();
                 if (!pending)
+                {
                     passive.Close();
-                if (clocksReady && query != IntPtr.Zero)
-                    PdhCloseQuery(query);
+                    nvml.Dispose();
+                }
+                system.Dispose();
                 if (pane != IntPtr.Zero)
                 {
                     pane = IntPtr.Zero;
@@ -177,23 +166,21 @@ namespace GlassMonitor
 
         void Read()
         {
-            long i, k, u;
-            GetSystemTimes(out i, out k, out u);
+            DateTime utc = DateTime.UtcNow;
+            var sample = system.Collect(utc);
             Array.Copy(cpu, 1, cpu, 0, 59);
             Array.Copy(graphics, 1, graphics, 0, 59);
-            cpu[59] = total == 0 || k + u <= total ? -1 : Math.Max(0, Math.Min(100, 100 - 100.0 * (i - idle) / (k + u - total)));
-            idle = i;
-            total = k + u;
-            long[] m = new long[8];
-            m[0] = 64;
-            GlobalMemoryStatusEx(m);
-            ramMax = m[1] / 1073741824.0;
-            ram = (m[1] - m[2]) / 1073741824.0;
-            Video();
+            cpu[59] = sample.Cpu.Valid ? sample.Cpu.Value : -1;
+            ramMax = sample.MemoryTotal.Valid ? sample.MemoryTotal.Value : 0;
+            ram = sample.MemoryUsed.Value;
+            cpuGHz = sample.Clock.Value;
+            for (int i = 0; i < bars.Length; i++)
+                Sample(bars[i], sample.Processors == null ? double.NaN : sample.Processors[i].Value);
+            BarText();
+            Video(utc);
             Fit();
             PollAdapters();
             samples = Math.Min(60, samples + 1);
-            Clocks();
             Tone();
         }
 

@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'
+﻿param([switch]$RequireNvml, [switch]$ExpectPassive)
+$ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot '..\src\GlassMonitor'
 $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
 $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
@@ -6,11 +7,17 @@ New-Item -ItemType Directory -Path $folder | Out-Null
 Copy-Item -LiteralPath "$src\bin\Release\GlassMonitor.exe" -Destination $folder
 New-Item -ItemType File -Path "$folder\portable.flag" | Out-Null
 $files = Get-ChildItem $src -File -Filter '*.cs'
-if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|nvml|Process\.Start') {
+if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Process\.Start') {
     throw 'Unexpected hardware or helper dependency in the basic build.'
 }
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs"
+if ($LASTEXITCODE) { throw 'Sensor tests build failed' }
+& "$folder\ReadingsTest.exe"
+if ($LASTEXITCODE) { throw 'Sensor tests failed' }
 & "$fx\csc.exe" /nologo /platform:x64 /target:exe /lib:"$fx\WPF" /r:WindowsBase.dll,PresentationCore.dll,PresentationFramework.dll,System.Xaml.dll /win32manifest:"$src\Glass.manifest" /out:"$folder\Smoke.exe" "$PSScriptRoot\Smoke.cs"
 if ($LASTEXITCODE) { throw 'Smoke build failed' }
-& "$folder\Smoke.exe"
+if ($RequireNvml -and $ExpectPassive) { throw "Choose a single GPU test mode." }
+$mode = if ($RequireNvml) { "Nvml" } elseif ($ExpectPassive) { "Passive" } else { "Default" }
+& "$folder\Smoke.exe" $mode
 if ($LASTEXITCODE) { throw 'Smoke test failed' }
 Write-Output 'PASS'

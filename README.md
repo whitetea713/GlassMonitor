@@ -1,6 +1,6 @@
-# Glass Monitor · Basic 0.1.0
+# Glass Monitor · Basic 0.2.0 preview
 
-Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。基础版仅使用 Windows 系统接口。NuGet 依赖为 0，构建和运行无需联网、管理员权限、第三方驱动或计划任务。
+Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。使用 Windows 系统计数器，按需读取显卡驱动自带的 NVML。NuGet 依赖为 0，构建和运行无需联网、管理员权限、额外的硬件访问驱动或计划任务。
 
 ## 构建
 
@@ -23,7 +23,15 @@ Release 目录只需要 GlassMonitor.exe。软件使用 asInvoker 和 Per-Monito
 
 CPU 总占用与 RAM 由系统 API 读取。按逻辑处理器读取 Windows 性能计数器获取负载和频率。按 Windows 拓扑排列核心。GPU 使用 DXCore 和 Windows GPU 计数器获取忙碌引擎负载及专用或共享显存。不同驱动提供的数据可能不同，休眠或不支持计数器的设备可能没有读数。
 
-保留原来的缺数据布局。没有高级采集器时，CPU 电压、温度和功耗显示横线，GPU 参数行显示设备名称，空风扇行收起。基础版不会读取其他版本的共享内存或尝试启动采集器。
+### 可选的 NVIDIA 普通权限读数
+
+只在当前选择的 NVIDIA 独显处于 D0、适配器身份可确认、只有一张 NVIDIA 显卡、Windows 报告台式平台且接通交流电、无电池、节电关闭时，才尝试使用系统目录中的 nvml.dll。通过 PCI 地址绑定显卡。笔记本及状态未知的设备沿用被动采集。当前策略较保守，接入 UPS 的台式机也可能跳过 NVML。
+
+支持时读取 GPU 核心频率、温度、功耗和风扇实际 RPM。多风扇转速取平均，0 表示停转，不把风扇百分比转换成 RPM。驱动缺失或调用失败时保留 Windows 的负载、显存与适配器选择。无可靠数据的电压和 CPU 高级参数仍显示横线。基础版不访问其他版本的共享内存或计划任务。
+
+### 数据模型
+
+Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 时间戳。ICollector<T> 供系统和显卡批量采样共用。异步 GPU 读数超过 5 秒后按过期处理。UI 的数字格式、历史图和缺数据布局保持独立。
 
 ## 工程结构
 
@@ -38,6 +46,7 @@ CPU 总占用与 RAM 由系统 API 读取。按逻辑处理器读取 Windows 性
 | Display.cs / Backdrop.cs | 工作区、DPI、避让和系统玻璃 |
 | CpuTopology.cs / CoreBars.cs | 逻辑核心、分组、柱状图和提示 |
 | CpuMonitor.cs / GpuMonitor.cs / Adapters.cs | Windows 计数器与显卡识别 |
+| Readings.cs / Nvml.cs | 统一读数和采集接口、NVIDIA 只读查询及节电保护 |
 | Settings.cs | 配置、便携模式和当前用户登录启动 |
 
 ## 自检
@@ -46,5 +55,7 @@ CPU 总占用与 RAM 由系统 API 读取。按逻辑处理器读取 Windows 性
 
     .\build.cmd
     .\tests\Smoke.ps1
+
+在支持上述 NVML 读数的台式机上，可运行 .\tests\Smoke.ps1 -RequireNvml 强制检查频率、温度与功耗。有可用 GPU 性能计数器且预计仅能被动采集时，使用 -ExpectPassive 检查回退。默认测试也会验证电源策略、停转、缺失和过期状态。
 
 正式发行前还需在从未安装任何传感器组件的干净 Windows 电脑上运行一次，确认无 UAC、无新增后台任务、数据随负载变化、退出无残留。当前工程用于基础版验证，未签名。

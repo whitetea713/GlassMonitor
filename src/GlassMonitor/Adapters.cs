@@ -89,6 +89,24 @@ namespace GlassMonitor
             return state >= 1 && state <= 4 ? state : 0;
         }
 
+        // PCI bus/device/function identifies the adapter without relying on NVML enumeration order.
+        int PciProperty(int property)
+        {
+            int type, length = 4;
+            var value = new byte[length];
+            if (Node == 0 || CM_Get_DevNode_Registry_PropertyW(Node, property, out type, value, ref length, 0) != 0 ||
+                type != 4 || length != 4) return -1;
+            return BitConverter.ToInt32(value, 0);
+        }
+
+        public string PciBusId()
+        {
+            int bus = PciProperty(0x16), address = PciProperty(0x1d);
+            int slot = address >> 16, function = address & 0xffff;
+            if (bus < 0 || bus > 255 || slot < 0 || slot > 31 || function > 7) return null;
+            return string.Format("0000:{0:X2}:{1:X2}.{2}", bus, slot, function);
+        }
+
         public string Name, Id, Counter;
         public uint Node;
         public int Vendor;

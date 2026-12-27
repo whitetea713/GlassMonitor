@@ -14,7 +14,8 @@ namespace GlassMonitor
         {
             public Adapter card;
             public int power;
-            public double usage = -1, used = double.NaN, limit;
+            public GpuDetails details;
+            public Reading Usage, Used, Limit;
             public bool unified;
             public bool asleep
             {
@@ -33,7 +34,7 @@ namespace GlassMonitor
             }
         }
 
-        class Passive
+        class Passive : ICollector<Frame[]>
         {
             IntPtr q, engine, dedicated, shared;
             Adapter[] cards = new Adapter[0];
@@ -94,7 +95,7 @@ namespace GlassMonitor
                 }
             }
 
-            public Frame[] Poll()
+            public Frame[] Collect(DateTime utc)
             {
                 if (scan-- <= 0)
                 {
@@ -113,8 +114,11 @@ namespace GlassMonitor
                         card = c,
                         power = c.Power(),
                         unified = uma,
-                        limit = uma ? c.Shared : c.Dedicated
+                        Limit = new Reading(uma ? c.Shared : c.Dedicated, Unit.GiB, Source.DxCore, utc)
                     };
+                    var status = frames[i].asleep ? Status.Sleeping : Status.Unavailable;
+                    frames[i].Usage = new Reading(double.NaN, Unit.Percent, Source.Pdh, utc, status);
+                    frames[i].Used = new Reading(double.NaN, Unit.GiB, Source.Pdh, utc, status);
                     if (!frames[i].asleep)
                         awake++;
                 }
@@ -150,11 +154,11 @@ namespace GlassMonitor
                         continue;
                     foreach (var pair in totals)
                         if (pair.Key.StartsWith(f.card.Counter + "_eng_", StringComparison.OrdinalIgnoreCase))
-                            f.usage = Math.Min(100, Math.Max(f.usage, pair.Value));
+                            f.Usage = new Reading(Math.Min(100, Math.Max(f.Usage.Valid ? f.Usage.Value : 0, pair.Value)), Unit.Percent, Source.Pdh, utc);
                     Values(f.unified ? shared : dedicated, delegate (string name, double n)
                     {
                         if (name.Equals(f.card.Counter, StringComparison.OrdinalIgnoreCase))
-                            f.used = n / 1073741824.0;
+                            f.Used = new Reading(n / 1073741824.0, Unit.GiB, Source.Pdh, utc);
                     });
                 }
 
@@ -163,6 +167,8 @@ namespace GlassMonitor
         }
 
         readonly Passive passive = new Passive();
+        readonly Nvml nvml = new Nvml();
+        int missingFanTicks;
         Frame[] devices = new Frame[0];
         Frame current;
         string chosen = "", candidate = "";
@@ -174,20 +180,30 @@ namespace GlassMonitor
             if (pending)
                 return;
             pending = true;
+            // Capture the UI selection. A late result stays on its own adapter frame.
+            string selected = current == null ? chosen : current.card.Id;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Frame[] next = null;
                 try
                 {
-                    next = passive.Poll();
+                    next = passive.Collect(DateTime.UtcNow);
+                    var target = Array.Find(next, x => x.card.Id == selected);
+                    int nvidiaCount = 0;
+                    foreach (var device in next)
+                        if (device.card.Vendor == 1) nvidiaCount++;
+                    if (target == null) nvml.Dispose();
+                    else target.details = nvml.Read(target.card, target.power, nvidiaCount);
                 }
                 catch
                 {
                     passive.Close();
+                    nvml.Dispose();
                 }
 
                 if (Dispatcher.HasShutdownStarted)
                 {
+                    nvml.Dispose();
                     passive.Close();
                     return;
                 }
@@ -211,7 +227,7 @@ namespace GlassMonitor
             if (f.asleep)
                 return 0;
             int score = f.power == 1 ? 10 : 1;
-            if (f.usage >= 2)
+            if (f.Usage.Valid && f.Usage.Value >= 2)
                 score += f.card.Integrated ? 3 : 6;
             else if (f.card.Integrated)
                 score += 1;
@@ -254,6 +270,8 @@ namespace GlassMonitor
             current = best;
             if (changed)
             {
+                fansShown.Clear();
+                missingFanTicks = 0;
                 for (int i = 0; i < 60; i++)
                     graphics[i] = -1;
                 gpuGHz = double.NaN;
@@ -263,6 +281,7 @@ namespace GlassMonitor
 
             if (current != null && current.asleep)
             {
+                if (fansShown.Count > 0) fansShown[0].speed = double.NaN;
                 gpuGHz = double.NaN;
                 temp = power = "";
                 vramMax = 0;
@@ -275,19 +294,39 @@ namespace GlassMonitor
                 InvalidateVisual();
         }
 
-        void Video()
+        void Video(DateTime utc)
         {
             graphics[59] = -1;
+            gpuGHz = double.NaN;
+            temp = power = "";
+            var details = current == null || current.asleep ? null : current.details;
+            if (details != null)
+            {
+                gpuGHz = details.Clock.At(utc).Value;
+                if (details.Temperature.At(utc).Valid) temp = Math.Round(details.Temperature.Value) + "°C";
+                if (details.Power.At(utc).Valid) power = Math.Round(details.Power.Value) + " W";
+            }
+            if (details != null && details.Fan.At(utc).Valid)
+            {
+                if (fansShown.Count == 0) fansShown.Add(new Fan { name = "GPU" });
+                fansShown[0].speed = details.Fan.Value;
+                missingFanTicks = 0;
+            }
+            else if (fansShown.Count > 0)
+            {
+                fansShown[0].speed = double.NaN;
+                if (++missingFanTicks >= 25) fansShown.Clear();
+            }
             vramMax = 0;
             vram = 0;
             var f = current;
             if (f == null || f.asleep)
                 return;
-            graphics[59] = f.usage;
-            if (f.used >= 0 && f.limit > 0)
+            if (f.Usage.At(utc).Valid) graphics[59] = f.Usage.Value;
+            if (f.Used.At(utc).Valid && f.Limit.At(utc).Valid && f.Limit.Value > 0)
             {
-                vram = f.used;
-                vramMax = f.limit;
+                vram = f.Used.Value;
+                vramMax = f.Limit.Value;
             }
         }
     }

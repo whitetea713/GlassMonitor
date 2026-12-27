@@ -79,6 +79,8 @@
     <Compile Include="CpuTopology.cs" />
     <Compile Include="Display.cs" />
     <Compile Include="GpuMonitor.cs" />
+    <Compile Include="Nvml.cs" />
+    <Compile Include="Readings.cs" />
     <Compile Include="Settings.cs" />
     <Compile Include="WidgetMenu.cs" />
     <Compile Include="WidgetRenderer.cs" />

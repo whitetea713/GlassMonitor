@@ -19,8 +19,6 @@ namespace GlassMonitor
         {
             public int group, lp, core = -1, level = -1;
             public string tag = "", kind = "未分型";
-            public IntPtr counter;
-            public bool useIdle;
             public double load = double.NaN;
             public Rect box;
             public bool first;

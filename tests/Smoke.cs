@@ -18,7 +18,7 @@ class Smoke
     }
 
     [STAThread]
-    static int Main()
+    static int Main(string[] args)
     {
         Check(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator),
               "Run this test without elevation.");
@@ -44,6 +44,21 @@ class Smoke
                 foreach (var bar in bars) if ((double)Field(bar, "load") >= 0) valid++;
                 Console.WriteLine("CPU={0:F1}% GHz={1:F2}  LP={2}/{3}  RAM={4:F1} GiB  GPU={5:F1}%  GPU memory limit={6:F2} GiB",
                                   cpu, Field(window, "cpuGHz"), valid, bars.Length, ram, gpu, vram);
+                Console.WriteLine("GPU clock={0} GHz temperature={1} power={2} fans={3}",
+                    Field(window, "gpuGHz"), Field(window, "temp"), Field(window, "power"),
+                    ((System.Collections.IList)Field(window, "fansShown")).Count);
+                if (args.Length > 0 && args[0] == "Nvml")
+                {
+                    Check((double)Field(window, "gpuGHz") > 0 && (string)Field(window, "temp") != "" &&
+                          (string)Field(window, "power") != "", "Expected live NVIDIA readings");
+                    var fans = (System.Collections.IList)Field(window, "fansShown");
+                    if (fans.Count > 0)
+                        Console.WriteLine("Fan group RPM={0}", fans[0].GetType().GetProperty("speed").GetValue(fans[0], null));
+                }
+                if (args.Length > 0 && args[0] == "Passive")
+                    Check(gpu >= 0 && vram > 0 && double.IsNaN((double)Field(window, "gpuGHz")) &&
+                          (string)Field(window, "temp") == "" && (string)Field(window, "power") == "",
+                          "Expected Windows fallback without NVML");
                 Check(cpu >= 0 && cpu <= 100 && ram > 0 && (int)Field(window, "samples") > 2, "No CPU/RAM readings");
                 Check(valid > 0, "Missing per-processor PDH counters");
                 if (gpu < 0 || vram <= 0) Console.WriteLine("GPU data unavailable. Check device and Windows GPU counters.");
