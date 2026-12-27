@@ -303,6 +303,14 @@ namespace GlassMonitor
 
         IntPtr ScreenChange(IntPtr win, int msg, IntPtr wp, IntPtr lp, ref bool handled)
         {
+            // Power source, automatic resume, and device-tree changes invalidate the snapshot.
+            if (msg == 0x218 && wp.ToInt64() == 10) skipPoll = false;
+            if ((msg == 0x218 && wp.ToInt64() == 18) ||
+                (msg == 0x219 && wp.ToInt64() == 7))
+            {
+                skipPoll = false;
+                passive.Reset();
+            }
             if (msg == 0x7e || msg == 0x2e0 || (msg == 0x1a && wp.ToInt64() == 47))
             {
                 passive.Reset();

@@ -7,7 +7,7 @@ using System.Security.Principal;
 namespace GlassMonitor
 {
     internal enum Metric : ushort { CpuTemperature = 1, CpuPower = 2, CpuVoltage = 3, GpuVoltage = 4, FanSpeed = 5 }
-    internal enum LinkState { Offline, Ready, Busy, Incompatible, Invalid, Expired, Denied }
+    internal enum LinkState { Offline, Ready, Busy, Incompatible, Invalid, Expired, Denied, Initializing }
 
     internal struct SensorEntry
     {
@@ -128,7 +128,14 @@ namespace GlassMonitor
                 return invalid;
             using (var reader = new BinaryReader(new MemoryStream(bytes, false)))
             {
-                if (reader.ReadUInt32() != Magic) return invalid;
+                uint magic = reader.ReadUInt32();
+                if (magic != Magic)
+                {
+                    // A new mapping is entirely zero until its first committed sample.
+                    if (magic == 0 && bytes.Length == Capacity && Array.TrueForAll(bytes, b => b == 0))
+                        return new SensorSnapshot(LinkState.Initializing);
+                    return invalid;
+                }
                 if (reader.ReadUInt16() != Version) return new SensorSnapshot(LinkState.Incompatible);
                 if (reader.ReadUInt16() != (simulated ? 1 : 0)) return invalid;
                 int length = reader.ReadInt32(), count = reader.ReadInt32();

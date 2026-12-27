@@ -56,7 +56,10 @@ namespace GlassMonitor
             try
             {
                 if (File.Exists(DeviceFile))
-                    chosen = File.ReadAllText(DeviceFile).Trim();
+                {
+                    string id = File.ReadAllText(DeviceFile).Trim();
+                    if (id.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase) < 0) chosen = id;
+                }
             }
             catch
             {

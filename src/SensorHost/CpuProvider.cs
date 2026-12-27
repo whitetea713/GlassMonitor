@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Diagnostics;
 using System.Threading;
 using LibreHardwareMonitor.Hardware;
 
@@ -71,13 +72,26 @@ namespace GlassMonitor
                     if (cpu == null) throw new NotSupportedException("No CPU detected.");
                     Console.WriteLine("{0} {1}", cpu.Identifier, cpu.Name);
                     cpu.Update(); // establish the energy counter baseline
-                    for (int round = 0; !stop.WaitOne(1000); round++)
+                    var clock = Stopwatch.StartNew();
+                    long deadline = 1000;
+                    for (int round = 0; ; round++)
                     {
-                        if (probe && round == 3) break;
+                        // Anchor starts to the monotonic clock. Skip missed slots after a stall.
+                        if (stop.WaitOne((int)Math.Max(0, deadline - clock.ElapsedMilliseconds))) break;
                         var now = DateTime.UtcNow;
                         var entries = Read(cpu, now, probe);
                         publisher.Publish(now, entries);
-                        if (probe) Console.WriteLine("FRAME {0} {1}", now.Ticks, entries.Length);
+                        long elapsed = clock.ElapsedMilliseconds;
+                        deadline = Math.Max(deadline + 1000, (elapsed / 1000 + 1) * 1000);
+                        if (probe)
+                        {
+                            Console.WriteLine("FRAME {0} {1}", now.Ticks, entries.Length);
+                            if (round == 2)
+                            {
+                                stop.WaitOne(1000); // Leave the last probe frame available to the reader.
+                                break;
+                            }
+                        }
                     }
                     return 0;
                 }

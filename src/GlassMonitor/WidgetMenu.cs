@@ -19,15 +19,18 @@ namespace GlassMonitor
             item.Visibility = devices.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             if (current == null)
                 return;
-            string key = chosen + "|" + current.card.Id + "|" + current.power;
+            string key = chosen + "|" + current.card.Id + "|" + current.power + "|" + current.card.Counter + "|" + devices.Length;
             if (headerKey == key)
                 return;
             headerKey = key;
             var lines = new StackPanel();
-            var auto = chosen == "" || chosen != current.card.Id;
+            var auto = !string.Equals(chosen, current.card.Id, StringComparison.OrdinalIgnoreCase);
             string status = current.asleep ? "休眠" : current.power == 1 ? "运行" : "状态未知";
             lines.Children.Add(new TextBlock { Text = "GPU  " + (auto ? "自动" : current.Mode) + " · " + status, FontSize = 11.4 });
-            lines.Children.Add(new TextBlock { Text = current.card.Name.Replace("NVIDIA GeForce ", "").Replace("Intel(R) ", "Intel ").Replace("AMD Radeon ", "Radeon "), FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
+            string name = current.card.Name;
+            if (Array.FindAll(devices, f => f.card.Name == current.card.Name).Length > 1)
+                name = "#" + (Array.IndexOf(devices, current) + 1) + " " + name;
+            lines.Children.Add(new TextBlock { Text = name.Replace("NVIDIA GeForce ", "").Replace("Intel(R) ", "Intel ").Replace("AMD Radeon ", "Radeon "), FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
             item.Header = lines;
         }
 
@@ -35,12 +38,13 @@ namespace GlassMonitor
         {
             int i = Array.FindIndex(devices, delegate (Frame f)
             {
-                return f.card.Id == chosen;
+                return string.Equals(f.card.Id, chosen, StringComparison.OrdinalIgnoreCase);
             }) + 1;
             string id = i >= devices.Length ? "" : devices[i].card.Id;
             try
             {
-                WriteSetting(DeviceFile, id);
+                // A LUID-only identity can be reassigned after a restart.
+                WriteSetting(DeviceFile, id.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase) < 0 ? id : "");
                 chosen = id;
             }
             catch (Exception e)
@@ -49,6 +53,7 @@ namespace GlassMonitor
                 return;
             }
 
+            skipPoll = false;
             SelectCard(true);
             GpuHeader();
             InvalidateVisual();

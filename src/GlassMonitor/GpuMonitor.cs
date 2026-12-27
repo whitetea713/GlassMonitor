@@ -10,38 +10,16 @@ namespace GlassMonitor
         // Basic mode uses Windows GPU counters on every device.
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
         static extern uint PdhGetFormattedCounterArrayW(IntPtr c, uint flags, ref int bytes, out int count, IntPtr buffer);
-        class Frame
-        {
-            public Adapter card;
-            public int power;
-            public GpuDetails details;
-            public Reading Usage, Used, Limit;
-            public bool unified;
-            public bool asleep
-            {
-                get
-                {
-                    return power > 1;
-                }
-            }
-
-            public string Mode
-            {
-                get
-                {
-                    return !card.Known ? "GPU" : card.Integrated ? "核显" : "独显";
-                }
-            }
-        }
-
         class Passive : ICollector<Frame[]>
         {
             IntPtr q, engine, dedicated, shared;
             Adapter[] cards = new Adapter[0];
-            volatile int scan;
+            int scan, reset, misses;
+            public bool Economy;
+            public bool RefreshPending { get { return Volatile.Read(ref reset) != 0; } }
             public void Reset()
             {
-                scan = 0;
+                Interlocked.Exchange(ref reset, 1);
             }
 
             public void Close()
@@ -97,10 +75,13 @@ namespace GlassMonitor
 
             public Frame[] Collect(DateTime utc)
             {
-                if (scan-- <= 0)
+                if (Interlocked.Exchange(ref reset, 0) != 0 || scan-- <= 0)
                 {
-                    scan = 29;
-                    cards = Adapter.All();
+                    var next = Adapter.All();
+                    misses = next.Length == 0 ? Math.Min(3, misses + 1) : 0;
+                    scan = misses == 1 ? 2 : misses == 2 ? 5 : Economy ? 59 : 29;
+                    Array.Sort(next, (a, b) => StringComparer.OrdinalIgnoreCase.Compare(a.Id, b.Id));
+                    cards = next;
                 }
 
                 var frames = new Frame[cards.Length];
@@ -155,14 +136,21 @@ namespace GlassMonitor
                     foreach (var pair in totals)
                         if (pair.Key.StartsWith(f.card.Counter + "_eng_", StringComparison.OrdinalIgnoreCase))
                             f.Usage = new Reading(Math.Min(100, Math.Max(f.Usage.Valid ? f.Usage.Value : 0, pair.Value)), Unit.Percent, Source.Pdh, utc);
-                    Values(f.unified ? shared : dedicated, delegate (string name, double n)
-                    {
-                        if (name.Equals(f.card.Counter, StringComparison.OrdinalIgnoreCase))
-                            f.Used = new Reading(n / 1073741824.0, Unit.GiB, Source.Pdh, utc);
-                    });
                 }
-
+                ReadMemory(frames, false, utc);
+                ReadMemory(frames, true, utc);
                 return frames;
+            }
+
+            void ReadMemory(Frame[] frames, bool unified, DateTime utc)
+            {
+                if (!Array.Exists(frames, f => !f.asleep && f.unified == unified)) return;
+                Values(unified ? shared : dedicated, delegate (string name, double n)
+                {
+                    foreach (var f in frames)
+                        if (!f.asleep && f.unified == unified && name.Equals(f.card.Counter, StringComparison.OrdinalIgnoreCase))
+                            f.Used = new Reading(n / 1073741824.0, Unit.GiB, Source.Pdh, utc);
+                });
             }
         }
 
@@ -171,28 +159,40 @@ namespace GlassMonitor
         int missingFanTicks;
         Frame[] devices = new Frame[0];
         Frame current;
-        string chosen = "", candidate = "";
-        int streak;
+        string chosen = "";
+        readonly GpuSelection selection = new GpuSelection();
+        GpuAccess.Profile profile;
+        bool skipPoll;
         bool pending;
         DateTime lastGpu = DateTime.MinValue;
         void PollAdapters()
         {
             if (pending)
                 return;
+            if (skipPoll && !passive.RefreshPending)
+            {
+                skipPoll = false;
+                return;
+            }
             pending = true;
             // Capture the UI selection. A late result stays on its own adapter frame.
             string selected = current == null ? chosen : current.card.Id;
+            var previous = current;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Frame[] next = null;
+                var supply = new GpuAccess.Profile(0, 255, 255, 1);
                 try
                 {
+                    supply = GpuAccess.Current();
+                    passive.Economy = supply.Economy;
                     next = passive.Collect(DateTime.UtcNow);
                     var target = Array.Find(next, x => x.card.Id == selected);
                     int nvidiaCount = 0;
                     foreach (var device in next)
                         if (device.card.Vendor == 1) nvidiaCount++;
-                    if (target == null) nvml.Dispose();
+                    // Two consecutive, matching D0 observations before any vendor access.
+                    if (!supply.Desktop || passive.RefreshPending || !GpuSelection.Confirmed(previous, target)) nvml.Dispose();
                     else target.details = nvml.Read(target.card, target.power, nvidiaCount);
                 }
                 catch
@@ -211,7 +211,9 @@ namespace GlassMonitor
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
                     pending = false;
-                    if (next != null && (next.Length > 0 || devices.Length == 0 || DateTime.UtcNow - lastGpu > TimeSpan.FromSeconds(35)))
+                    profile = supply;
+                    skipPoll = supply.Economy;
+                    if (next != null && (next.Length > 0 || devices.Length == 0 || DateTime.UtcNow - lastGpu > Reading.Lifetime))
                     {
                         devices = next;
                         if (next.Length > 0)
@@ -222,51 +224,10 @@ namespace GlassMonitor
             });
         }
 
-        static int Rank(Frame f)
-        {
-            if (f.asleep)
-                return 0;
-            int score = f.power == 1 ? 10 : 1;
-            if (f.Usage.Valid && f.Usage.Value >= 2)
-                score += f.card.Integrated ? 3 : 6;
-            else if (f.card.Integrated)
-                score += 1;
-            return score;
-        }
-
         void SelectCard(bool manual)
         {
-            Frame best = null, old = null;
-            foreach (var f in devices)
-            {
-                if (current != null && current.card.Id == f.card.Id)
-                    old = f;
-                if (best == null || Rank(f) > Rank(best))
-                    best = f;
-            }
-
-            var pick = Array.Find(devices, delegate (Frame f)
-            {
-                return f.card.Id == chosen;
-            });
-            if (pick != null)
-                best = pick;
-            if (old != null && best != old && !manual && pick == null && !old.asleep)
-            {
-                if (candidate != best.card.Id)
-                {
-                    candidate = best.card.Id;
-                    streak = 0;
-                }
-
-                if (++streak < 4)
-                    best = old;
-                else
-                    streak = 0;
-            }
-            else
-                streak = 0;
-            bool changed = (current == null ? "" : current.card.Id) != (best == null ? "" : best.card.Id);
+            var best = selection.Select(devices, current, chosen, profile, manual);
+            bool changed = !GpuSelection.Same(current, best);
             current = best;
             if (changed)
             {
@@ -288,7 +249,7 @@ namespace GlassMonitor
                 graphics[59] = -1;
             }
 
-            if (inMenu && controls != null && current != null && Option(4).IsVisible)
+            if (inMenu && controls != null)
                 GpuHeader();
             if (changed)
                 InvalidateVisual();

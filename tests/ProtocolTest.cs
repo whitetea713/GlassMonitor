@@ -119,6 +119,9 @@ class ProtocolTest
         using (var map = MemoryMappedFile.CreateNew(channel.Name, SensorProtocol.Capacity))
         using (var view = map.CreateViewAccessor())
         {
+            var cold = reader.Collect(now);
+            Check(cold.State == LinkState.Initializing && cold.Entries.Length == 0, "empty mapping warming up");
+            Check(SensorProtocol.Decode(new byte[24], true, now).State == LinkState.Invalid, "short zeros invalid");
             Action<int, byte[], LinkState, string> fault = delegate(int offset, byte[] change, LinkState expected, string name)
             {
                 view.WriteArray(0, valid, 0, valid.Length);
@@ -127,6 +130,7 @@ class ProtocolTest
                 Check(result.State == expected && result.Entries.Length == 0, name);
             };
             fault(0, new byte[]{0}, LinkState.Invalid, "uncommitted magic");
+            fault(0, new byte[4], LinkState.Invalid, "partial write is not warmup");
             fault(4, BitConverter.GetBytes((ushort)0), LinkState.Incompatible, "older version");
             fault(4, BitConverter.GetBytes((ushort)2), LinkState.Incompatible, "newer version");
             fault(8, BitConverter.GetBytes(39), LinkState.Invalid, "length mismatch");

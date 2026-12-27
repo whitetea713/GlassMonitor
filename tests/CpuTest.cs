@@ -63,12 +63,22 @@ class CpuTest
             {
                 int count = 0;
                 long last = 0;
+                bool warming = false;
                 while (count < 3)
                 {
                     var line = child.StandardOutput.ReadLineAsync();
                     if (!line.Wait(15000) || line.Result == null) throw new Exception("Probe failed");
                     Console.WriteLine(line.Result);
-                    if (!line.Result.StartsWith("FRAME ")) continue;
+                    if (!line.Result.StartsWith("FRAME "))
+                    {
+                        if (!warming && count == 0)
+                        {
+                            var first = reader.Collect(DateTime.UtcNow);
+                            Check(first.State == LinkState.Initializing && first.Entries.Length == 0, "warming without readings");
+                            warming = true;
+                        }
+                        continue;
+                    }
                     var parts = line.Result.Split(' ');
                     long ticks = long.Parse(parts[1], CultureInfo.InvariantCulture);
                     var frame = reader.Collect(DateTime.UtcNow);
@@ -82,6 +92,7 @@ class CpuTest
                             r.Unit == source.Unit && (r.Valid ? source.Plausible(r.Value) : double.IsNaN(r.Value)),
                             e.Metric + " " + r.Status + " " + r.Value);
                     }
+                    if (last != 0) Console.WriteLine("Start interval {0:F1} ms", TimeSpan.FromTicks(ticks - last).TotalMilliseconds);
                     last = ticks;
                     count++;
                 }

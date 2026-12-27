@@ -78,6 +78,7 @@
     <Compile Include="CpuMonitor.cs" />
     <Compile Include="CpuTopology.cs" />
     <Compile Include="Display.cs" />
+    <Compile Include="GpuSelection.cs" />
     <Compile Include="GpuMonitor.cs" />
     <Compile Include="Nvml.cs" />
     <Compile Include="..\Shared\CpuSources.cs"><Link>Shared\CpuSources.cs</Link></Compile>

@@ -15,7 +15,24 @@ namespace GlassMonitor
                                      int ac, int battery, int saver)
         {
             return card != null && card.Vendor == 1 && card.Known && !card.Integrated &&
-                   nvidiaCount == 1 && state == 1 && role == 1 && ac == 1 && battery == 128 && saver == 0;
+                   nvidiaCount == 1 && state == 1 && new Profile(role, ac, battery, saver).Desktop;
+        }
+
+        internal struct Profile
+        {
+            public readonly bool Desktop, Economy;
+            public Profile(int role, int ac, int battery, int saver)
+            {
+                Economy = ac != 1 || saver != 0;
+                Desktop = !Economy && role == 1 && battery == 128;
+            }
+        }
+
+        internal static Profile Current()
+        {
+            var status = new byte[12];
+            if (!GetSystemPowerStatus(status)) return new Profile(0, 255, 255, 1);
+            return new Profile(PowerDeterminePlatformRoleEx(2), status[0], status[1], status[3]);
         }
 
         internal static bool CanPoll(Adapter card, int state, int nvidiaCount)
@@ -108,14 +125,15 @@ namespace GlassMonitor
                     Dispose();
                     return null;
                 }
-                string key = card.Id + "/" + card.Counter;
+                string pci = card.PciBusId();
+                if (pci == null) { Dispose(); return null; }
+                string key = card.Id + "/" + card.Counter + "/" + pci;
                 if (identity != key)
                 {
                     Dispose();
-                    string pci = card.PciBusId();
-                    if (pci == null || card.Power() != 1) return null;
+                    if (card.Power() != 1) return null;
                     initialized = nvmlInit_v2() == 0;
-                    if (!initialized || card.Power() != 1 || nvmlDeviceGetHandleByPciBusId_v2(pci, out handle) != 0 || handle == IntPtr.Zero)
+                    if (!initialized || !GpuAccess.CanPoll(card, state, nvidiaCount) || nvmlDeviceGetHandleByPciBusId_v2(pci, out handle) != 0 || handle == IntPtr.Zero)
                     {
                         BackOff();
                         return null;
@@ -123,6 +141,7 @@ namespace GlassMonitor
                     identity = key;
                 }
 
+                if (card.Power() != 1) { Dispose(); return null; }
                 uint clock, heat, power;
                 int c = nvmlDeviceGetClockInfo(handle, 0, out clock);
                 int t = nvmlDeviceGetTemperature(handle, 0, out heat);

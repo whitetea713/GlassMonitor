@@ -30,6 +30,8 @@ class Smoke
         var window = (Window)Activator.CreateInstance(type);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
         int result = 1;
+        int indexToCheck = -1;
+        bool cycling = args.Length > 1 && args[1] == "cycle";
         timer.Tick += delegate
         {
             timer.Stop();
@@ -47,6 +49,39 @@ class Smoke
                 Console.WriteLine("GPU clock={0} GHz temperature={1} power={2} fans={3}",
                     Field(window, "gpuGHz"), Field(window, "temp"), Field(window, "power"),
                     ((System.Collections.IList)Field(window, "fansShown")).Count);
+                if (cycling)
+                {
+                    var devices = (Array)Field(window, "devices");
+                    Check(devices.Length > 1, "Cycle test requires multiple GPUs");
+                    foreach (var device in devices)
+                        Console.WriteLine("  {0} state={1}", Field(Field(device, "card"), "Name"), Field(device, "power"));
+                    var frame = Field(window, "current");
+                    var card = Field(frame, "card");
+                    var chosen = (string)Field(window, "chosen");
+                    bool integrated = (bool)Field(card, "Integrated");
+                    int state = (int)Field(frame, "power");
+                    Console.WriteLine("{0} {1} power={2} shared={3}", chosen == "" ? "auto" : "manual",
+                        Field(card, "Name"), state, Field(frame, "unified"));
+                    if (indexToCheck >= 0 && indexToCheck < devices.Length)
+                    {
+                        Check(devices.GetValue(indexToCheck) == frame && chosen == (string)Field(card, "Id"), "manual selection");
+                        if (integrated || state != 1)
+                            Check(Field(frame, "details") == null && double.IsNaN((double)Field(window, "gpuGHz")) &&
+                                (string)Field(window, "temp") == "" && (string)Field(window, "power") == "", "leaked GPU details");
+                        if (state > 1) Check(gpu < 0 && vram == 0, "sleeping device data");
+                    }
+                    else Check(chosen == "", "auto selection");
+                    if (indexToCheck < devices.Length)
+                    {
+                        if (indexToCheck < 0) type.GetMethod("BuildMenu", Members).Invoke(window, null);
+                        var controls = (ContextMenu)Field(window, "controls");
+                        ((MenuItem)controls.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        indexToCheck++;
+                        timer.Interval = TimeSpan.FromSeconds(4);
+                        timer.Start();
+                        return;
+                    }
+                }
                 if (args.Length > 0 && args[0] == "Nvml")
                 {
                     Check((double)Field(window, "gpuGHz") > 0 && (string)Field(window, "temp") != "" &&
@@ -74,7 +109,7 @@ class Smoke
                 result = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }
-            finally { window.Close(); }
+            finally { if (!timer.IsEnabled) window.Close(); }
         };
         timer.Start();
         app.Run(window);

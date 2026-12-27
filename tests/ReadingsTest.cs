@@ -3,9 +3,68 @@ using GlassMonitor;
 
 class ReadingsTest
 {
+    static int count;
     static void Require(bool ok, string label)
     {
+        count++;
         if (!ok) throw new InvalidOperationException(label);
+    }
+
+    static Glass.Frame Frame(string id, bool integrated, int state, double load)
+    {
+        return new Glass.Frame
+        {
+            card = new Adapter { Id = id, Counter = id, Node = 12, Known = true, Integrated = integrated },
+            power = state, unified = integrated, details = null,
+            Usage = new Reading(load, Unit.Percent, Source.Pdh, DateTime.UtcNow),
+            Used = default(Reading), Limit = default(Reading)
+        };
+    }
+
+    static void Selection()
+    {
+        var desktop = new GpuAccess.Profile(1, 1, 128, 0);
+        var ac = new GpuAccess.Profile(2, 1, 1, 0);
+        var battery = new GpuAccess.Profile(2, 0, 1, 0);
+        Require(desktop.Desktop && !desktop.Economy, "desktop profile");
+        Require(!ac.Desktop && !ac.Economy, "AC laptop passive");
+        Require(!battery.Desktop && battery.Economy, "battery economy");
+        Require(new GpuAccess.Profile(1, 1, 128, 1).Economy, "saver economy");
+        Require(new GpuAccess.Profile(0, 255, 255, 0).Economy, "unknown AC economy");
+        var selector = new Glass.GpuSelection();
+        var igpu = Frame("i", true, 1, 1);
+        var idle = Frame("d", false, 1, 0);
+        var sleep = Frame("d", false, 4, 99);
+        var busy = Frame("d", false, 1, 85);
+        var unknown = Frame("d", false, 0, 95);
+        var pair = new[]{idle, igpu};
+        Require(selector.Select(pair, null, "", ac, false) == igpu, "laptop idle");
+        Require(selector.Select(pair, null, "", desktop, false) == igpu, "idle hybrid avoids keeping discrete active");
+        Require(selector.Select(new[]{unknown,igpu}, null, "", ac, false) == igpu, "unknown vs D0");
+        Require(selector.Select(new[]{sleep,igpu}, busy, "", desktop, false) == igpu, "sleep immediate switch");
+        Require(selector.Select(new[]{sleep,igpu}, igpu, "D", ac, true) == sleep, "manual sleeping pin");
+        Require(selector.Select(new[]{igpu}, sleep, "d", ac, false) == igpu, "unplug fallback");
+        Require(selector.Select(pair, igpu, "d", ac, false) == idle, "replug restore");
+        Require(selector.Select(new Glass.Frame[0], igpu, "", battery, false) == null, "empty inventory");
+        Require(selector.Select(new[]{Frame("d",false,1,4),igpu}, null, "", battery, false) == igpu, "small background load");
+        var working = new[]{busy, igpu};
+        for (int i = 1; i <= 4; i++)
+            Require(selector.Select(working, igpu, "", ac, false) == (i == 4 ? busy : igpu), "AC hysteresis");
+        Require(selector.Select(working, igpu, "", battery, false) == igpu &&
+                selector.Select(working, igpu, "", battery, false) == busy, "battery hysteresis");
+        var close = Frame("second",false,1,87);
+        for (int i = 0; i < 5; i++)
+            Require(selector.Select(new[]{close,busy}, busy, "", desktop, false) == busy, "near tie");
+        busy.Usage = new Reading(85, Unit.Percent, Source.Pdh, idle.Usage.TimestampUtc.AddSeconds(1));
+        Require(Glass.GpuSelection.Confirmed(idle,busy), "two D0 observations");
+        Require(!Glass.GpuSelection.Confirmed(null,busy) && !Glass.GpuSelection.Confirmed(sleep,busy) &&
+                !Glass.GpuSelection.Confirmed(unknown,busy) && !Glass.GpuSelection.Confirmed(igpu,busy), "no first or mixed bind");
+        Require(!Glass.GpuSelection.Confirmed(idle,idle), "do not count the same observation twice");
+        busy.card.Counter = "replacement";
+        Require(!Glass.GpuSelection.Confirmed(idle,busy), "LUID change");
+        busy.card.Counter = idle.card.Counter;
+        busy.Usage = new Reading(40, Unit.Percent, Source.Pdh, idle.Usage.TimestampUtc.AddSeconds(8));
+        Require(!Glass.GpuSelection.Confirmed(idle,busy), "resume gap");
     }
 
     static void Main()
@@ -39,6 +98,7 @@ class ReadingsTest
         card.Integrated = false;
         card.Vendor = 2;
         Require(!GpuAccess.Allowed(card, 1, 1, 1, 1, 128, 0), "different vendor");
-        Console.WriteLine("PASS sensor values, freshness, GPU power policy");
+        Selection();
+        Console.WriteLine("Passed {0} reading and GPU policy checks", count);
     }
 }

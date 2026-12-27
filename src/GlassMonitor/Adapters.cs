@@ -149,8 +149,8 @@ namespace GlassMonitor
                         byte[] luid = Value(item, 0);
                         a.Counter = String.Format("luid_0x{0:X8}_0x{1:X8}_phys_0", BitConverter.ToUInt32(luid, 4), BitConverter.ToUInt32(luid, 0));
                         a.Id = matches.Length == 1 ? matches[0] : prefix + "_" + a.Counter;
-                        if (matches.Length == 1)
-                            CM_Locate_DevNodeW(out a.Node, a.Id, 0);
+                        if (matches.Length == 1 && CM_Locate_DevNodeW(out a.Node, a.Id, 0) != 0)
+                            a.Node = 0;
                         a.Dedicated = BitConverter.ToUInt64(Value(item, 7), 0) / 1073741824.0;
                         a.Shared = BitConverter.ToUInt64(Value(item, 9), 0) / 1073741824.0;
                         result.Add(a);

@@ -1,4 +1,4 @@
-﻿param([switch]$RequireNvml, [switch]$ExpectPassive)
+﻿param([switch]$CycleGpu, [switch]$RequireNvml, [switch]$ExpectPassive)
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot '..\src\GlassMonitor'
 $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
@@ -10,7 +10,7 @@ $files = Get-ChildItem $src -File -Filter '*.cs'
 if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Process\.Start') {
     throw 'Unexpected hardware or helper dependency in the basic build.'
 }
-& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs"
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuSelection.cs"
 if ($LASTEXITCODE) { throw 'Sensor tests build failed' }
 & "$folder\ReadingsTest.exe"
 if ($LASTEXITCODE) { throw 'Sensor tests failed' }
@@ -18,6 +18,7 @@ if ($LASTEXITCODE) { throw 'Sensor tests failed' }
 if ($LASTEXITCODE) { throw 'Smoke build failed' }
 if ($RequireNvml -and $ExpectPassive) { throw "Choose a single GPU test mode." }
 $mode = if ($RequireNvml) { "Nvml" } elseif ($ExpectPassive) { "Passive" } else { "Default" }
-& "$folder\Smoke.exe" $mode
+if ($CycleGpu) { & "$folder\Smoke.exe" $mode cycle }
+else { & "$folder\Smoke.exe" $mode }
 if ($LASTEXITCODE) { throw 'Smoke test failed' }
 Write-Output 'PASS'
