@@ -35,7 +35,9 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 ## 工程结构
 
-单个项目使用 partial class Glass 划分窗口职责，保留原有绘制方式和菜单 XAML。
+解决方案包含独立构建的 GlassMonitor 和 SensorHost。基础版仍可单独分发，默认不启动或轮询 SensorHost。开发用模拟通信见 [SensorHost 协议与依赖](docs/SensorHost.md)，构建后可单独运行 tests\Protocol.ps1。
+
+界面项目使用 partial class Glass 划分窗口职责，保留原有绘制方式和菜单 XAML。
 
 | 文件 | 负责内容 |
 | --- | --- |
@@ -46,7 +48,7 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 | Display.cs / Backdrop.cs | 工作区、DPI、避让和系统玻璃 |
 | CpuTopology.cs / CoreBars.cs | 逻辑核心、分组、柱状图和提示 |
 | CpuMonitor.cs / GpuMonitor.cs / Adapters.cs | Windows 计数器与显卡识别 |
-| Readings.cs / Nvml.cs | 统一读数和采集接口、NVIDIA 只读查询及节电保护 |
+| Shared/Readings.cs / Nvml.cs | 统一读数和采集接口、NVIDIA 只读查询及节电保护 |
 | Settings.cs | 配置、便携模式和当前用户登录启动 |
 
 ## 自检

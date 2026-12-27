@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GlassMonitor", "src\GlassMonitor\GlassMonitor.csproj", "{C8AB53B7-0E26-4402-8629-84FBDB959A3C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SensorHost", "src\SensorHost\SensorHost.csproj", "{2D32FE2E-6C93-463A-AA6A-E94AA94C39DD}"
+EndProject
 Global
     GlobalSection(SolutionConfigurationPlatforms) = preSolution
         Debug|x64 = Debug|x64
@@ -14,5 +16,9 @@ Global
         {C8AB53B7-0E26-4402-8629-84FBDB959A3C}.Debug|x64.Build.0 = Debug|x64
         {C8AB53B7-0E26-4402-8629-84FBDB959A3C}.Release|x64.ActiveCfg = Release|x64
         {C8AB53B7-0E26-4402-8629-84FBDB959A3C}.Release|x64.Build.0 = Release|x64
+        {2D32FE2E-6C93-463A-AA6A-E94AA94C39DD}.Debug|x64.ActiveCfg = Debug|x64
+        {2D32FE2E-6C93-463A-AA6A-E94AA94C39DD}.Debug|x64.Build.0 = Debug|x64
+        {2D32FE2E-6C93-463A-AA6A-E94AA94C39DD}.Release|x64.ActiveCfg = Release|x64
+        {2D32FE2E-6C93-463A-AA6A-E94AA94C39DD}.Release|x64.Build.0 = Release|x64
     EndGlobalSection
 EndGlobal

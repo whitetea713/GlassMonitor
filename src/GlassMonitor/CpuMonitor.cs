@@ -138,4 +138,13 @@ namespace GlassMonitor
             }
         }
     }
+
+    internal sealed class SystemSample
+    {
+        public Reading Cpu { get; set; }
+        public Reading Clock { get; set; }
+        public Reading MemoryUsed { get; set; }
+        public Reading MemoryTotal { get; set; }
+        public Reading[] Processors { get; set; }
+    }
 }
