@@ -1,0 +1,120 @@
+name: Verify Windows release
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - name: Fetch the two published packages
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.3.2 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
+          if ($LASTEXITCODE) { throw 'Release download failed' }
+      - name: Verify, launch, install and remove
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hashes = @{
+            Basic = '50f7172645922cefaec49999cf40ea3bf43f876ed5b10b72f747701394277309'
+            Enhanced = '53e5279ce3d153c18cc889967a6a500bccf7e6a7fbf00727ace89c1351769081'
+          }
+          foreach ($edition in $hashes.Keys) {
+            $zip = "GlassMonitor-0.3.2-win-x64-$edition.zip"
+            if ((Get-FileHash $zip).Hash -ne $hashes[$edition]) { throw "Hash mismatch $edition" }
+            Expand-Archive -LiteralPath $zip -DestinationPath $edition
+          }
+          $user = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $id = $user.User.Value
+          $taskName = "GlassMonitor.SensorHost.v1.$id"
+          $dir = Join-Path $env:ProgramFiles $taskName
+          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          function Assert-Clean {
+            if ((Test-Path $dir) -or (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) -or
+                (Get-Process GlassMonitor,SensorHost -ErrorAction SilentlyContinue) -or
+                (Get-ItemPropertyValue $runKey 'GlassMonitor.Basic' -ErrorAction SilentlyContinue) -or
+                (Test-Path "$env:LOCALAPPDATA\GlassMonitor")) { throw 'Unexpected installation or residue' }
+          }
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,BuildNumber
+          if (Get-Service -Name 'PawnIO*' -ErrorAction SilentlyContinue) { throw 'Unexpected driver' }
+          Assert-Clean
+          Write-Host 'PASS initial state and published package hashes'
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          using System.Text;
+          public static class Card {
+            delegate bool Callback(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] static extern bool EnumWindows(Callback cb, IntPtr l);
+            [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
+            [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder t,int n);
+            [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h,uint m,IntPtr w,IntPtr l);
+            public static IntPtr Find(int target) {
+              IntPtr result = IntPtr.Zero;
+              EnumWindows((h,l)=>{ int id; GetWindowThreadProcessId(h,out id);
+                if(id==target && IsWindowVisible(h)) {
+                  var t=new StringBuilder(120); GetWindowText(h,t,120);
+                  if(t.ToString()=="Glass Monitor") result=h;
+                }
+                return true;
+              },IntPtr.Zero);
+              return result;
+            }
+          }
+          '@
+          $errors = [Collections.Generic.List[string]]::new()
+          function Test-Card($edition) {
+            $client = Start-Process "$PWD\$edition\GlassMonitor.exe" -WorkingDirectory "$PWD\$edition" -PassThru
+            try {
+              for ($i=0; $i -lt 25; $i++) {
+                if ($client.WaitForExit(500)) { throw "Early exit $($client.ExitCode)" }
+                $window = [Card]::Find($client.Id)
+                if ($window -ne 0 -and (Test-Path "$edition\Glass.ini")) { break }
+              }
+              if ($window -eq 0 -or !(Test-Path "$edition\Glass.ini")) { throw 'No card window or portable settings' }
+              if ($client.WaitForExit(4500)) { throw 'Unexpected shutdown' }
+              Write-Host "PASS $edition visible window and first-run settings"
+              if ($edition -eq 'Enhanced') {
+                $state = (Get-ScheduledTask -TaskName $taskName).State
+                Write-Host "Host task state $state"
+                if ($state -ne 'Running') { $errors.Add('No running session task on hosted runner') }
+              }
+              if (![Card]::PostMessage($window,16,0,0) -or !$client.WaitForExit(10000)) { throw 'Close failed' }
+              if ($client.ExitCode -ne 0) { throw "Exit code $($client.ExitCode)" }
+              Write-Host "PASS $edition clean exit"
+            } catch { $errors.Add("$edition $($_.Exception.Message)") }
+            finally { if (!$client.HasExited) { $client.Kill(); $client.WaitForExit() } }
+          }
+          function Invoke-Setup($mode) {
+            $setup = Start-Process "$PWD\Enhanced\EnhancedSetup.exe" -ArgumentList $mode,$id -WorkingDirectory ([Environment]::SystemDirectory) -PassThru
+            if (!$setup.WaitForExit(30000)) { throw "Timeout $mode" }
+            if ($setup.ExitCode -ne 0) { throw "Setup failed $mode" }
+          }
+          Test-Card Basic
+          Assert-Clean
+          Write-Host 'PASS basic mode created no system installation'
+          Invoke-Setup '--install'
+          try {
+            $task = Get-ScheduledTask -TaskName $taskName
+            if ($task.Actions.Execute -ne "$dir\SensorHost.exe" -or $task.Actions.Arguments -ne '--managed' -or
+                @($task.Actions).Count -ne 1 -or $task.Triggers -or
+                (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.3.2' -or
+                @(Get-ChildItem $dir -File).Count -ne 14) { throw 'Deployment mismatch' }
+            Write-Host 'PASS protected payload and on-demand task installed'
+            Test-Card Enhanced
+          } finally {
+            for ($i=0;$i -lt 35 -and (Get-ScheduledTask -TaskName $taskName).State -eq 'Running';$i++) { Start-Sleep 1 }
+            Invoke-Setup '--remove'
+          }
+          Assert-Clean
+          if (Get-Service -Name 'PawnIO*' -ErrorAction SilentlyContinue) { throw 'Unexpected driver' }
+          if (!(Test-Path 'Enhanced\Glass.ini')) { $errors.Add('Missing portable settings after removal') }
+          Write-Host 'PASS removal, no host, task, process, driver or startup entry'
+          if ($errors.Count) { throw ($errors -join ', ') }
