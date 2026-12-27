@@ -12,11 +12,16 @@ namespace GlassMonitor
         // One static sample makes timeout behavior observable without any hardware provider.
         static int Main(string[] args)
         {
+            if (args.Length == 1 && (args[0] == "--cpu" || args[0] == "--probe"))
+            {
+                try { return CpuProvider.Run(args[0] == "--probe"); }
+                catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
+            }
             Guid id;
             if (args.Length != 2 || args[0] != "--simulate" ||
                 !Guid.TryParseExact(args[1], "N", out id) || id == Guid.Empty)
             {
-                Console.Error.WriteLine("Development only: SensorHost --simulate <32-character test GUID>");
+                Console.Error.WriteLine("SensorHost --cpu | --probe | --simulate <32-character test GUID>");
                 return 2;
             }
 

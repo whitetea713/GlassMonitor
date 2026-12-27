@@ -168,6 +168,14 @@ namespace GlassMonitor
         {
             DateTime utc = DateTime.UtcNow;
             var sample = system.Collect(utc);
+            if (enhanced != null)
+            {
+                var now = DateTime.UtcNow;
+                var frame = enhanced.Collect(now);
+                cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");
+                cpuW = F(EnhancedValue(frame, Metric.CpuPower, Unit.Watts, now), "0");
+                cpuVoltage = EnhancedValue(frame, Metric.CpuVoltage, Unit.Volts, now);
+            }
             Array.Copy(cpu, 1, cpu, 0, 59);
             Array.Copy(graphics, 1, graphics, 0, 59);
             cpu[59] = sample.Cpu.Valid ? sample.Cpu.Value : -1;
@@ -191,6 +199,15 @@ namespace GlassMonitor
         [DllImport("user32")]
         static extern IntPtr GetWindow(IntPtr w, int flag);
         bool desktop, hover;
+        readonly SensorReader enhanced = Array.IndexOf(Environment.GetCommandLineArgs(), "--enhanced") >= 0
+            ? new SensorReader() : null;
+
+        static double EnhancedValue(SensorSnapshot frame, Metric metric, Unit unit, DateTime now)
+        {
+            var missing = new Reading(double.NaN, unit, Source.Windows, now);
+            return CpuSource.Resolve(frame, metric, missing, now).Value;
+        }
+
         string cpuT = "—", cpuW = "—";
         [DllImport("user32")]
         static extern IntPtr WindowFromPoint(XY pt);

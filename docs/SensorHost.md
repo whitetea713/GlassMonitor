@@ -1,22 +1,47 @@
-﻿# SensorHost · 2C 开发协议
+﻿# SensorHost · 2D CPU 采集与 v1 协议
 
-SensorHost 是独立的 x64 控制台程序，按调用者权限运行。当前只实现本机模拟发布，不读取硬件，不注册服务或任务。基础版只编入读端代码，没有启用轮询、启动子进程或显示模拟值。两个项目按源码链接共享模型和协议，无需附带 Shared.dll。
+SensorHost 是独立的 x64 控制台程序，按调用者权限运行。仅显式启动真实模式时访问 CPU，不注册服务或任务。基础版默认不轮询，不启动子进程，不显示模拟值。两个项目按源码链接共享模型和协议，无需附带 Shared.dll。
 
 ## 构建与依赖
 
 在仓库根目录用 PowerShell 运行以下命令即可单独构建并测试。
 
+    .\src\SensorHost\Restore.ps1
     & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" src\SensorHost\SensorHost.csproj /t:Rebuild /p:Configuration=Release /p:Platform=x64
     .\tests\Protocol.ps1
+    .\tests\Cpu.ps1
 
 - 目标框架固定为 .NET Framework 4.8，优先使用 v4.8 引用程序集，缺少开发包时沿用基础版的系统 Framework64 构建路径。
 - mscorlib、System、System.Core 的程序集版本均为 4.0.0.0。系统补丁版本由 Windows 管理。
-- 第三方 DLL 和 NuGet 包均为 0。没有厂商 SDK、PawnIO 或 WPF 依赖。测试使用系统 C# 编译器。
-- 开发输出位于 src\SensorHost\bin\Release\SensorHost.exe。仅接受 --simulate 加非零的 32 位十六进制 GUID，其他参数返回 2。写一帧后输出 READY，回车或标准输入结束即退出。启动或发布失败返回 1。
+- [依赖锁](../src/SensorHost/dependencies.json) 固定 NuGet 包版本、SHA-256 和运行时文件。仅使用 LibreHardwareMonitorLib 0.9.6 的 CPU 组，详见[第三方声明](../THIRD-PARTY-NOTICES.md)。不捆绑或安装 PawnIO。首次还原后可用本地缓存离线重建。
+
+## 显式运行
+
+- SensorHost.exe --simulate 加非零的 32 位十六进制 GUID，写一帧模拟数据，回车或 EOF 退出。
+- SensorHost.exe --probe 读取真实 CPU，预热后每秒发一帧，三帧后退出。运行 tests\Cpu.ps1 -Probe 可从另一个进程核对正式通道，要求没有其他发布者，且至少有一个可识别的传感器。无有效数值时也检查状态传输。仅运行 tests\Cpu.ps1 则只测内存中的映射与降级。
+- SensorHost.exe --cpu 按相同节拍持续采集，Ctrl+C 退出。运行前检查是否有其他底层监控软件占用硬件。程序不安装驱动，不尝试提升权限，不主动配置主板、风扇或传感器。
+- 单独启动 GlassMonitor.exe --enhanced 才会随现有采样节拍读取正式通道。普通启动不访问该通道。没有配置迁移或永久开关，已运行的单实例不会切换模式。启动参数不合法时 SensorHost 返回 2，采集失败时返回 1 并关闭通道。
+
+## 单插槽来源约定
+
+v1 布局保持不变。下列实例号固定指向 LHM 的硬件标识、类型和原始名称。每次读数保留来源 ID、有效状态和时间。探测输出同时列出原始路径和原始数值。只支持单插槽，不合并多个 CPU。无匹配时不补猜测值。
+
+| 实例 | 设备 | LHM 原名 | 含义 |
+| --- | --- | --- | --- |
+| 1 | /intelcpu/0 | CPU Package | 封装温度 °C |
+| 2 | /intelcpu/0 | CPU Package | 封装功耗 W |
+| 3 | /amdcpu/0 | Core (Tctl/Tdie) | 合并温度 °C |
+| 4 | /amdcpu/0 | Core (Tdie) | 芯片温度 °C |
+| 5 | /amdcpu/0 | Package | 封装功耗 W |
+| 6 | /amdcpu/0 | Core (SVI2 TFN) | 核心遥测电压 V |
+
+温度和功耗分别要求 (0, 150] °C 和 (0, 1500] W，电压要求 (0, 3) V。这是保守的显示过滤范围。运行中每次更新前清空本进程 LHM 传感器的 Min，用本轮是否生成新极值区分真实更新与残留 Value。该操作仅改变内存统计。空值、零功耗与越界值不作为有效样本。功耗由库计算，无法据此确定无效读数究竟来自权限、驱动还是硬件差异。
+
+混合平台帧、重复来源、同时出现两类 AMD 温度均不覆盖对应基础值。单独的 Tctl、核心最高温、Intel CPU Core、各核心 VID 不作为替代值。未开启主板、GPU 或风扇控制器组，原有主程序 NVML 路径不变。AMD 映射仅经模拟验证。
 
 ## 通道与生命周期
 
-正式名称预留为 `Local\GlassMonitor.SensorHost.<用户 SID>.<Windows 会话 ID>.Live`。模拟通道将末尾的 `.Live` 换成 `.Test.<GUID 的 N 格式>`。互斥量在映射名后追加 `.Gate`。名称不随版本改变，读端可识别版本冲突。
+正式名称为 `Local\GlassMonitor.SensorHost.<用户 SID>.<Windows 会话 ID>.Live`。模拟通道将末尾的 `.Live` 换成 `.Test.<GUID 的 N 格式>`。互斥量在映射名后追加 `.Gate`。名称不随版本改变，读端可识别版本冲突。
 
 发布端只创建新对象，访问控制列表只授予当前用户。写端最多等锁 100 ms，先清除魔数，写完后再提交魔数。读端不等锁，以只读方式打开映射，每次读取后释放句柄。同用户同会话内的其他进程仍可能伪造数据，不能据此认证发布者或授予权限。通道不传递控制指令。
 
@@ -45,4 +70,4 @@ SensorHost 是独立的 x64 控制台程序，按调用者权限运行。当前�
 
 版本不匹配返回 Incompatible。未来时间、格式错误或重复条目整帧拒绝。时间差恰好 5 秒仍有效，超过则为 Expired。离线、忙、拒绝访问或坏帧均不提供增强值。Resolve 仅选用指标、实例和单位匹配的有效新鲜读数，否则重新检查基础读数的时效。采集器退出后，读端下一次采样重新打开通道，不缓存上次增强值。
 
-协议测试只启动测试目录内的模拟进程，覆盖错误帧、锁竞争、超时、正常退出、异常终止及同名重连。真实硬件、跨用户部署与提权启动均不在本阶段范围内。
+协议测试只启动测试目录内的模拟进程，覆盖错误帧、锁竞争、超时、正常退出、异常终止及同名重连。真实 CPU 测试需显式传入 -Probe。跨用户部署、自动提权和服务化不在本阶段范围内。

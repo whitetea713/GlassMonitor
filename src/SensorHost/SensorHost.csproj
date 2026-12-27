@@ -32,11 +32,26 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="LibreHardwareMonitorLib">
+      <HintPath>obj\reference\LibreHardwareMonitorLib.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Content Include="obj\locked\*.dll">
+      <Link>%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <None Include="Restore.ps1" />
+    <None Include="dependencies.json" />
+    <Compile Include="CpuProvider.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="SensorPublisher.cs" />
+    <Compile Include="..\Shared\CpuSources.cs"><Link>Shared\CpuSources.cs</Link></Compile>
     <Compile Include="..\Shared\Readings.cs"><Link>Shared\Readings.cs</Link></Compile>
     <Compile Include="..\Shared\SensorProtocol.cs"><Link>Shared\SensorProtocol.cs</Link></Compile>
     <None Include="SensorHost.manifest" />
   </ItemGroup>
+  <Target Name="CheckPackages" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('obj\locked\LibreHardwareMonitorLib.dll')" Text="Run src\SensorHost\Restore.ps1 before building SensorHost." />
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

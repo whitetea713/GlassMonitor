@@ -80,6 +80,7 @@
     <Compile Include="Display.cs" />
     <Compile Include="GpuMonitor.cs" />
     <Compile Include="Nvml.cs" />
+    <Compile Include="..\Shared\CpuSources.cs"><Link>Shared\CpuSources.cs</Link></Compile>
     <Compile Include="..\Shared\Readings.cs"><Link>Shared\Readings.cs</Link></Compile>
     <Compile Include="..\Shared\SensorProtocol.cs"><Link>Shared\SensorProtocol.cs</Link></Compile>
     <Compile Include="..\Shared\SensorReader.cs"><Link>Shared\SensorReader.cs</Link></Compile>

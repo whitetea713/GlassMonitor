@@ -1,12 +1,12 @@
 # Glass Monitor · Basic 0.2.0 preview
 
-Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。使用 Windows 系统计数器，按需读取显卡驱动自带的 NVML。NuGet 依赖为 0，构建和运行无需联网、管理员权限、额外的硬件访问驱动或计划任务。
+Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。使用 Windows 系统计数器，按需读取显卡驱动自带的 NVML。基础版 NuGet 依赖为 0，构建和运行无需联网、管理员权限、额外的硬件访问驱动或计划任务。
 
 ## 构建
 
-在 Windows 11 x64 上运行仓库根目录的 build.cmd。脚本调用系统的 64 位 .NET Framework MSBuild。也可以在具备 .NET Framework 4.8 桌面开发工具的 Visual Studio 中打开 GlassMonitor.sln，选择 Release / x64。项目使用 Windows 自带的 WinMetadata 编译玻璃背景。
+在 Windows 11 x64 上运行 build.cmd basic 可离线构建基础版。完整 build.cmd 还构建可选的 SensorHost，首次从 NuGet 下载[已锁定的依赖](THIRD-PARTY-NOTICES.md)并校验 SHA-256。使用 Visual Studio 前先运行 src\SensorHost\Restore.ps1。脚本调用系统的 64 位 .NET Framework MSBuild。也可以在具备 .NET Framework 4.8 桌面开发工具的 Visual Studio 中打开 GlassMonitor.sln，选择 Release / x64。项目使用 Windows 自带的 WinMetadata 编译玻璃背景。
 
-    .\build.cmd
+    .\build.cmd basic
     .\src\GlassMonitor\bin\Release\GlassMonitor.exe
 
 Release 目录只需要 GlassMonitor.exe。软件使用 asInvoker 和 Per-Monitor DPI Awareness V2。右键卡片可锁定、移回主屏、设置本版本的登录启动、切换显卡或退出。右键开关保持菜单展开。退出后再次打开 EXE 即可。
@@ -35,7 +35,7 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 ## 工程结构
 
-解决方案包含独立构建的 GlassMonitor 和 SensorHost。基础版仍可单独分发，默认不启动或轮询 SensorHost。开发用模拟通信见 [SensorHost 协议与依赖](docs/SensorHost.md)，构建后可单独运行 tests\Protocol.ps1。
+解决方案包含独立构建的 GlassMonitor 和 SensorHost。基础版仍可单独分发，默认不启动或轮询 SensorHost。增强模式须分别显式启动 SensorHost.exe --cpu 和 GlassMonitor.exe --enhanced。仅在新进程生效，未增加设置项，不写入自启参数。详见 [SensorHost、来源对照与验证](docs/SensorHost.md)。
 
 界面项目使用 partial class Glass 划分窗口职责，保留原有绘制方式和菜单 XAML。
 
@@ -55,7 +55,7 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 关闭测试中的基础版，在普通权限 PowerShell 里执行。脚本用 tests\bin 下的独立便携配置打开新版卡片约 7 秒，检查实时采样、菜单开关和锁定配置，不更改真实登录启动项。GPU 不可用时输出提示。测试目录不属于发行物。
 
-    .\build.cmd
+    .\build.cmd basic
     .\tests\Smoke.ps1
 
 在支持上述 NVML 读数的台式机上，可运行 .\tests\Smoke.ps1 -RequireNvml 强制检查频率、温度与功耗。有可用 GPU 性能计数器且预计仅能被动采集时，使用 -ExpectPassive 检查回退。默认测试也会验证电源策略、停转、缺失和过期状态。
