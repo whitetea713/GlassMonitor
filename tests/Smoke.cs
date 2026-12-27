@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 
 // Run the release window with a portable profile. Never toggle the real Run key.
@@ -15,6 +16,65 @@ class Smoke
     static void Check(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
+    }
+
+    static void CheckButtons(MenuItem item)
+    {
+        bool before = item.IsChecked;
+        int clicks = 0;
+        RoutedEventHandler clicked = delegate { clicks++; };
+        item.Click += clicked;
+        foreach (MouseButton button in new[] { MouseButton.Right, MouseButton.Left, MouseButton.Middle, MouseButton.XButton1, MouseButton.XButton2 })
+        foreach (bool down in new[] { true, false })
+        {
+            var input = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, button)
+                { RoutedEvent = down ? Mouse.PreviewMouseDownEvent : Mouse.PreviewMouseUpEvent };
+            item.RaiseEvent(input);
+            Check(input.Handled == (button != MouseButton.Left),
+                "Unexpected menu input " + item.Header + " " + button + (down ? " down" : " up"));
+            // Never send a live left click to login, enhanced mode or exit in a smoke test.
+            if (button == MouseButton.Left) continue;
+            input.RoutedEvent = down ? Mouse.MouseDownEvent : Mouse.MouseUpEvent;
+            item.RaiseEvent(input);
+        }
+        item.Click -= clicked;
+        Check(clicks == 0 && item.IsChecked == before, "Unexpected menu action");
+    }
+
+    static void MenuInput(Window window, ContextMenu menu)
+    {
+        window.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
+            { RoutedEvent = UIElement.MouseRightButtonUpEvent });
+        Check(menu.IsOpen, "Right click on widget should open menu");
+        menu.UpdateLayout();
+        int count = 0;
+        foreach (object entry in menu.Items)
+        {
+            var item = entry as MenuItem;
+            if (item == null) continue;
+            CheckButtons(item);
+            count++;
+        }
+        var gpu = (MenuItem)menu.Items[4];
+        if (gpu.IsVisible && gpu.HasItems)
+        {
+            gpu.IsSubmenuOpen = true;
+            foreach (object entry in gpu.Items)
+            {
+                var item = entry as MenuItem;
+                if (item == null) continue;
+                CheckButtons(item);
+                count++;
+            }
+            Check(gpu.IsSubmenuOpen, "Right click closed GPU submenu");
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu),
+                Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+            menu.RaiseEvent(escape);
+            Check(escape.Handled && menu.IsOpen && !gpu.IsSubmenuOpen, "Escape should close submenu only");
+        }
+        Check(menu.IsOpen, "Right click closed menu");
+        menu.IsOpen = false;
+        Console.WriteLine("PASS menu input on {0} items", count);
     }
 
     [STAThread]
@@ -152,8 +212,10 @@ class Smoke
                 Check(valid > 0, "Missing per-processor PDH counters");
                 if (gpu < 0 || vram <= 0) Console.WriteLine("GPU data unavailable. Check device and Windows GPU counters.");
                 Check((string)Field(window, "pref") == Path.Combine(folder, "Glass.ini"), "Unexpected settings location");
-                type.GetMethod("BuildMenu", Members).Invoke(window, null);
+                if (!cycling) type.GetMethod("BuildMenu", Members).Invoke(window, null);
                 var menu = (ContextMenu)Field(window, "controls");
+                try { MenuInput(window, menu); }
+                finally { menu.IsOpen = false; }
                 foreach (int index in new[] { 0, 3, 4, 5 })
                     Check(((MenuItem)menu.Items[index]).StaysOpenOnClick, "Menu toggle should stay open");
                 var mode = (MenuItem)menu.Items[5];
@@ -169,7 +231,7 @@ class Smoke
                 result = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }
-            finally { if (!timer.IsEnabled) window.Close(); }
+            finally { if (!timer.IsEnabled) { window.Close(); app.Shutdown(); } }
         };
         timer.Start();
         app.Run(window);

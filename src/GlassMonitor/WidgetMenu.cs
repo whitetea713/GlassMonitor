@@ -25,6 +25,20 @@ namespace GlassMonitor
             return f.asleep ? "休眠" : f.power == 1 ? "运行" : "状态未知";
         }
 
+        // ContextMenu items can activate on right-button release. Filter before
+        // WPF toggles IsChecked or raises Click, including items in a child popup.
+        static void FilterMenuButton(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+                e.Handled = true;
+        }
+
+        static void BindMenuButtons(MenuItem item)
+        {
+            item.PreviewMouseDown += FilterMenuButton;
+            item.PreviewMouseUp += FilterMenuButton;
+        }
+
         void AddChoice(MenuItem parent, string id, string name, bool automatic)
         {
             var lines = new StackPanel();
@@ -35,6 +49,7 @@ namespace GlassMonitor
                 lines.Children.Add(new TextBlock { FontSize = 10, Foreground = B(label) });
             var choice = new MenuItem { Header = lines, Tag = automatic ? "automatic" : "adapter",
                 CommandParameter = id, StaysOpenOnClick = true };
+            BindMenuButtons(choice);
             choice.Click += delegate
             {
                 if (id.Length != 0 && !Array.Exists(devices, f => string.Equals(f.card.Id, id, StringComparison.OrdinalIgnoreCase)))
@@ -286,6 +301,8 @@ namespace GlassMonitor
         void BuildMenu()
         {
             controls = (ContextMenu)System.Windows.Markup.XamlReader.Parse(MenuDesign);
+            foreach (object entry in controls.Items)
+                if (entry is MenuItem) BindMenuButtons((MenuItem)entry);
             controls.PlacementTarget = this;
             // Calculate placement with the measured popup size before the first visible frame.
             controls.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;

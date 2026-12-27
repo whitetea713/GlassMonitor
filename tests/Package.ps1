@@ -9,8 +9,8 @@ $lines = @(Get-Content "$release\SHA256SUMS.txt")
 if ($lines.Count -ne 2) { throw 'Expected two packages' }
 function Assert-ReleaseVersion([string]$path) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
-    if ($info.ProductVersion -ne '0.3.0' -or $info.FileVersion -ne '0.3.0.0' -or
-        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.0.0') {
+    if ($info.ProductVersion -ne '0.3.1' -or $info.FileVersion -ne '0.3.1.0' -or
+        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.1.0') {
         throw "Unexpected release version in $path"
     }
 }
