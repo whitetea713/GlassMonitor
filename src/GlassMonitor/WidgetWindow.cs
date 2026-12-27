@@ -40,6 +40,7 @@ namespace GlassMonitor
             PlaceBars();
             BindBars();
             LoadSettings();
+            enhanced = EnhancedClient.Open(ModePreference());
             cpu[59] = graphics[59] = -1;
             string[] roots = Array.ConvertAll(bars, bar => bar.Root());
             ThreadPool.QueueUserWorkItem(delegate { system.Initialize(roots); });
@@ -165,21 +166,29 @@ namespace GlassMonitor
             };
         }
 
-        void Read()
+        SensorSnapshot CollectEnhanced()
         {
-            DateTime utc = DateTime.UtcNow;
-            var sample = system.Collect(utc);
             SensorSnapshot frame = null;
             if (enhanced != null)
             {
                 var now = DateTime.UtcNow;
                 frame = enhanced.Collect(now);
+                link = frame.State;
+                if (inMenu) UpdateMode();
                 cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");
                 cpuW = F(EnhancedValue(frame, Metric.CpuPower, Unit.Watts, now), "0");
                 cpuVoltage = EnhancedValue(frame, Metric.CpuVoltage, Unit.Volts, now);
                 if (double.IsNaN(cpuVoltage))
                     cpuVoltage = BoardSlots.Voltage(frame, Metric.CpuVoltage, -1, now);
             }
+            return frame;
+        }
+
+        void Read()
+        {
+            DateTime utc = DateTime.UtcNow;
+            var sample = system.Collect(utc);
+            var frame = CollectEnhanced();
             Array.Copy(cpu, 1, cpu, 0, 59);
             Array.Copy(graphics, 1, graphics, 0, 59);
             cpu[59] = sample.Cpu.Valid ? sample.Cpu.Value : -1;
@@ -193,7 +202,9 @@ namespace GlassMonitor
             Fit();
             PollAdapters();
             samples = Math.Min(60, samples + 1);
-            Tone();
+            // The menu freezes hover transitions, not the telemetry.
+            if (inMenu) InvalidateVisual();
+            else Tone();
         }
 
         [DllImport("user32")]
@@ -203,7 +214,50 @@ namespace GlassMonitor
         [DllImport("user32")]
         static extern IntPtr GetWindow(IntPtr w, int flag);
         bool desktop, hover;
-        readonly EnhancedClient enhanced = EnhancedClient.Open();
+        EnhancedClient enhanced;
+        LinkState link = LinkState.Initializing;
+
+        bool? ModePreference()
+        {
+            try
+            {
+                if (!File.Exists(pref + ".mode")) return null;
+                return File.ReadAllText(pref + ".mode").Trim() == "enhanced";
+            }
+            catch (Exception) { return false; }
+        }
+
+        void SetEnhanced(bool enable)
+        {
+            if (enable == (enhanced != null)) return;
+            var next = enable ? EnhancedClient.Open(true) : null;
+            if (enable && next == null)
+            {
+                MessageBox.Show("请先从可信的完整包运行 EnhancedSetup.exe，确认启用后再打开此开关。当前仍为基础模式。",
+                    "Glass Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            try { WriteSetting(pref + ".mode", enable ? "enhanced" : "basic"); }
+            catch (Exception e)
+            {
+                if (next != null) next.Dispose();
+                MessageBox.Show(e.Message, "Glass Monitor");
+                return;
+            }
+            if (enhanced != null) enhanced.Dispose();
+            enhanced = next;
+            link = LinkState.Initializing;
+            cpuT = cpuW = "—";
+            cpuVoltage = gpuVoltage = double.NaN;
+            boardFans.Clear();
+            fansShown.RemoveAll(fan => fan != gpuFan);
+            if (enhanced != null)
+                enhanced.SelectGpu(current == null ? -1 : current.VoltageKey);
+            var frame = CollectEnhanced();
+            Video(DateTime.UtcNow, frame);
+            Fit();
+            InvalidateVisual();
+        }
 
         static double EnhancedValue(SensorSnapshot frame, Metric metric, Unit unit, DateTime now)
         {

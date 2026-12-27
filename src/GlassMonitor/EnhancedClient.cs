@@ -31,13 +31,13 @@ namespace GlassMonitor
         int pending;
         volatile bool closed;
 
-        internal static EnhancedClient Open()
+        internal static EnhancedClient Open(bool? enabled = null)
         {
             try
             {
                 bool manual = Array.IndexOf(Environment.GetCommandLineArgs(), "--enhanced") >= 0;
                 bool bundle = File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "enhanced.flag"));
-                if (!manual && !bundle) return null;
+                if (!(enabled ?? (manual || bundle))) return null;
                 if (File.Exists(HostInstallation.Image)) return new EnhancedClient(HostInstallation.RequestStart);
                 return manual ? new EnhancedClient(null) : null;
             }

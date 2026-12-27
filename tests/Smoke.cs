@@ -75,7 +75,14 @@ class Smoke
                     {
                         if (indexToCheck < 0) type.GetMethod("BuildMenu", Members).Invoke(window, null);
                         var controls = (ContextMenu)Field(window, "controls");
-                        ((MenuItem)controls.Items[4]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        type.GetMethod("GpuHeader", Members).Invoke(window, null);
+                        var parent = (MenuItem)controls.Items[4];
+                        Check(parent.Items.Count == devices.Length + 2 && parent.Items[1] is Separator, "GPU submenu");
+                        int next = indexToCheck + 1;
+                        var choice = (MenuItem)parent.Items[next == devices.Length ? 0 : next + 2];
+                        choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                        Check(choice.Icon != null, "Selected GPU check");
+                        Check((string)Field(window, "chosen") == (string)choice.CommandParameter, "GPU choice applied");
                         indexToCheck++;
                         timer.Interval = TimeSpan.FromSeconds(4);
                         timer.Start();
@@ -122,8 +129,22 @@ class Smoke
                         Console.WriteLine("UI replay {0} {1} RPM", label, rpm);
                         Check(seen.Add(label) && rpm >= 0, "Duplicate or unavailable RPM");
                     }
-                    Check(seen.Contains("CPU") && seen.Contains("CASE") && seen.Contains("AIO"), "Expected named board fans");
+                    Check(seen.Contains("CPU") && seen.Contains("CASE") && !seen.Contains("AIO"), "Unused pump header hidden");
                     Check((int)Field(window,"fanRows") == (fans.Count+2)/3, "Dynamic fan rows");
+                    var entries = (Array)Field(frame, "Entries");
+                    object pump = null;
+                    foreach (var e in entries)
+                        if (Convert.ToInt32(Field(e,"Instance")) == 2401) pump = e;
+                    Check(pump != null, "Replay needs zero AIO pump");
+                    var r = Field(pump,"Reading");
+                    object active = Activator.CreateInstance(r.GetType(), 850.0, Field(r,"Unit"), Field(r,"Source"),utc,Field(r,"Status"));
+                    var one = Array.CreateInstance(pump.GetType(),1);
+                    one.SetValue(Activator.CreateInstance(pump.GetType(),Field(pump,"Metric"),Field(pump,"Instance"),active),0);
+                    var running = Activator.CreateInstance(frame.GetType(),Field(frame,"State"),one);
+                    method.Invoke(window, new object[]{running,utc,details});
+                    Check(fans.Count == seen.Count+1,"Running pump missing");
+                    method.Invoke(window, new object[]{frame,utc,details});
+                    Check(fans.Count == seen.Count+1 && (double)fans[fans.Count-1].GetType().GetProperty("speed").GetValue(fans[fans.Count-1],null)==0, "Stopped pump should stay visible");
                     method.Invoke(window, new object[]{frame,utc.AddSeconds(6),null});
                     Check(fans.Count <= 1, "Expired board fans not removed");
                 }
@@ -133,8 +154,14 @@ class Smoke
                 Check((string)Field(window, "pref") == Path.Combine(folder, "Glass.ini"), "Unexpected settings location");
                 type.GetMethod("BuildMenu", Members).Invoke(window, null);
                 var menu = (ContextMenu)Field(window, "controls");
-                foreach (int index in new[] { 0, 3, 4 })
+                foreach (int index in new[] { 0, 3, 4, 5 })
                     Check(((MenuItem)menu.Items[index]).StaysOpenOnClick, "Menu toggle should stay open");
+                var mode = (MenuItem)menu.Items[5];
+                Check(mode.IsCheckable && !mode.IsChecked && Field(window,"enhanced")==null, "Default basic mode");
+                File.WriteAllText(Path.Combine(folder,"Glass.ini.mode"),"basic");
+                Check(false.Equals(type.GetMethod("ModePreference", Members).Invoke(window, null)), "Remember basic mode");
+                File.WriteAllText(Path.Combine(folder,"Glass.ini.mode"),"enhanced");
+                Check(true.Equals(type.GetMethod("ModePreference", Members).Invoke(window, null)), "Remember enhanced mode");
                 var toggle = (MenuItem)menu.Items[0];
                 toggle.IsChecked = true;
                 toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

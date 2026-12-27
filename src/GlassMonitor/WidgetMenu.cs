@@ -10,53 +10,95 @@ namespace GlassMonitor
 {
     internal partial class Glass : Window
     {
-        string headerKey;
-        void GpuHeader()
+        string headerKey, deviceKey;
+
+        static string CardName(Frame[] cards, Frame frame)
         {
-            if (controls == null)
-                return;
-            var item = Option(4);
-            item.Visibility = devices.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (current == null)
-                return;
-            string key = chosen + "|" + current.card.Id + "|" + current.power + "|" + current.card.Counter + "|" + devices.Length;
-            if (headerKey == key)
-                return;
-            headerKey = key;
-            var lines = new StackPanel();
-            var auto = !string.Equals(chosen, current.card.Id, StringComparison.OrdinalIgnoreCase);
-            string status = current.asleep ? "休眠" : current.power == 1 ? "运行" : "状态未知";
-            lines.Children.Add(new TextBlock { Text = "GPU  " + (auto ? "自动" : current.Mode) + " · " + status, FontSize = 11.4 });
-            string name = current.card.Name;
-            if (Array.FindAll(devices, f => f.card.Name == current.card.Name).Length > 1)
-                name = "#" + (Array.IndexOf(devices, current) + 1) + " " + name;
-            lines.Children.Add(new TextBlock { Text = name.Replace("NVIDIA GeForce ", "").Replace("Intel(R) ", "Intel ").Replace("AMD Radeon ", "Radeon "), FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
-            item.Header = lines;
+            string name = frame.card.Name;
+            string prefix = Array.FindAll(cards, f => f.card.Name == name).Length > 1 ?
+                "#" + (Array.IndexOf(cards, frame) + 1) + " " : "";
+            return prefix + name.Replace("NVIDIA GeForce ", "").Replace("Intel(R) ", "Intel ").Replace("AMD Radeon ", "Radeon ");
         }
 
-        void CycleGpu()
+        static string CardStatus(Frame f)
         {
-            int i = Array.FindIndex(devices, delegate (Frame f)
-            {
-                return string.Equals(f.card.Id, chosen, StringComparison.OrdinalIgnoreCase);
-            }) + 1;
-            string id = i >= devices.Length ? "" : devices[i].card.Id;
-            try
-            {
-                // A LUID-only identity can be reassigned after a restart.
-                WriteSetting(DeviceFile, id.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase) < 0 ? id : "");
-                chosen = id;
-            }
-            catch (Exception e)
-            {
-                MessageBox.Show(e.Message);
-                return;
-            }
+            return f.asleep ? "休眠" : f.power == 1 ? "运行" : "状态未知";
+        }
 
-            skipPoll = false;
-            SelectCard(true);
-            GpuHeader();
-            InvalidateVisual();
+        void AddChoice(MenuItem parent, string id, string name, bool automatic)
+        {
+            var lines = new StackPanel();
+            lines.Children.Add(new TextBlock { Text = name, FontSize = 11.7,
+                FontWeight = automatic ? FontWeights.SemiBold : FontWeights.Normal,
+                TextTrimming = TextTrimming.CharacterEllipsis });
+            if (!automatic)
+                lines.Children.Add(new TextBlock { FontSize = 10, Foreground = B(label) });
+            var choice = new MenuItem { Header = lines, Tag = automatic ? "automatic" : "adapter",
+                CommandParameter = id, StaysOpenOnClick = true };
+            choice.Click += delegate
+            {
+                if (id.Length != 0 && !Array.Exists(devices, f => string.Equals(f.card.Id, id, StringComparison.OrdinalIgnoreCase)))
+                    return;
+                if (!string.Equals(chosen, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        // A LUID-only identity can be reassigned after a restart.
+                        WriteSetting(DeviceFile, id.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase) < 0 ? id : "");
+                    }
+                    catch (Exception e) { MessageBox.Show(e.Message); return; }
+                    chosen = id;
+                    skipPoll = false;
+                    SelectCard(true);
+                    PollAdapters();
+                }
+                parent.IsSubmenuOpen = false;
+                GpuHeader();
+            };
+            parent.Items.Add(choice);
+        }
+
+        void GpuHeader()
+        {
+            if (controls == null) return;
+            var item = Option(4);
+            bool available = devices.Length > 0;
+            item.Visibility = available || chosen.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
+            string list = string.Join("|", Array.ConvertAll(devices, f => f.card.Id + ":" + f.card.Name));
+            string key = list + "|" + chosen + "|" + (current == null ? "" : current.card.Id) +
+                "|" + string.Join(",", Array.ConvertAll(devices, f => f.power.ToString()));
+            if (headerKey == key) return;
+            headerKey = key;
+            if (deviceKey != list)
+            {
+                item.IsSubmenuOpen = false;
+                item.Items.Clear();
+                AddChoice(item, "", "自动选择", true);
+                if (available) item.Items.Add(new Separator());
+                foreach (var frame in devices) AddChoice(item, frame.card.Id, CardName(devices, frame), false);
+                deviceKey = list;
+            }
+            var check = Geometry.Parse("M3,9 L7,13 L15,5");
+            bool missing = chosen.Length != 0;
+            foreach (object entry in item.Items)
+            {
+                var choice = entry as MenuItem;
+                if (choice == null) continue;
+                string id = (string)choice.CommandParameter;
+                bool selected = string.Equals(chosen, id, StringComparison.OrdinalIgnoreCase);
+                choice.Icon = selected ? check : null;
+                if (selected) missing = false;
+                if (id.Length == 0) continue;
+                var frame = Array.Find(devices, f => f.card.Id == id);
+                var lines = (StackPanel)choice.Header;
+                ((TextBlock)lines.Children[1]).Text = frame.Mode + " · " + CardStatus(frame);
+            }
+            var header = new StackPanel();
+            string mode = missing ? "临时自动" : chosen.Length == 0 || current == null ? "自动" : current.Mode;
+            header.Children.Add(new TextBlock { Text = "GPU  " + mode + (current == null ? "" : " · " + CardStatus(current)), FontSize = 11.4 });
+            header.Children.Add(new TextBlock { Text = current == null ? "设备已断开" : CardName(devices, current),
+                FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
+            item.Header = header;
         }
 
         const string MenuDesign = @"<ContextMenu xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
@@ -98,15 +140,31 @@ namespace GlassMonitor
        <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width=""27""/><ColumnDefinition/><ColumnDefinition Width=""28""/></Grid.ColumnDefinitions>
         <Path x:Name=""sigil"" Data=""{Binding Icon,RelativeSource={RelativeSource TemplatedParent}}"" Stroke=""#CBD8E6"" StrokeThickness=""1.35"" StrokeLineJoin=""Round"" StrokeStartLineCap=""Round"" StrokeEndLineCap=""Round"" Width=""18"" Height=""18"" VerticalAlignment=""Center"" HorizontalAlignment=""Left""/>
-        <ContentPresenter ContentSource=""Header"" Grid.Column=""1"" VerticalAlignment=""Center"" RecognizesAccessKey=""True""/>
-        <Path x:Name=""cycle"" Grid.Column=""2"" Stroke=""#C9E1EF"" StrokeThickness=""1.2"" Data=""M1 5 L5 1 L9 5 M1 9 L5 13 L9 9"" HorizontalAlignment=""Center"" VerticalAlignment=""Center"" Visibility=""Collapsed""/>
+        <ContentPresenter x:Name=""caption"" ContentSource=""Header"" Grid.Column=""1"" VerticalAlignment=""Center"" RecognizesAccessKey=""True""/>
+        <Path x:Name=""chevron"" Grid.Column=""2"" Stroke=""#C9E1EF"" StrokeThickness=""1.2"" Data=""M2 1 L7 6 L2 11"" HorizontalAlignment=""Center"" VerticalAlignment=""Center"" Visibility=""Collapsed""/>
         <Border x:Name=""track"" Grid.Column=""2"" CornerRadius=""8"" Width=""26"" Height=""15"" Background=""#4ABBC9DA"" Visibility=""Collapsed"">
          <Ellipse x:Name=""knob"" Height=""11"" Width=""11"" Margin=""2,0"" HorizontalAlignment=""Left"" Fill=""#F2FAFF""/>
         </Border>
+        <Popup x:Name=""PART_Popup"" Grid.ColumnSpan=""3"" Placement=""Right"" HorizontalOffset=""-4""
+               PlacementTarget=""{Binding ElementName=tile}"" IsOpen=""{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}""
+               AllowsTransparency=""True"" PopupAnimation=""None"" Focusable=""False"">
+         <Border CornerRadius=""14"" BorderThickness=""0.8"" BorderBrush=""#46DFEBFA"" MinWidth=""188"" MaxWidth=""340""
+                 Padding=""5"" TextElement.Foreground=""#F1F5FB"" SnapsToDevicePixels=""True"">
+          <Border.Background>
+           <LinearGradientBrush StartPoint=""0,0"" EndPoint="".5,1""><GradientStop Color=""#F5334456""/><GradientStop Offset=""1"" Color=""#FA18212F""/></LinearGradientBrush>
+          </Border.Background>
+          <ScrollViewer MaxHeight=""340"" VerticalScrollBarVisibility=""Auto"" HorizontalScrollBarVisibility=""Disabled"" CanContentScroll=""False"">
+           <ItemsPresenter KeyboardNavigation.DirectionalNavigation=""Cycle""/>
+          </ScrollViewer>
+         </Border>
+        </Popup>
        </Grid>
       </Border>
       <ControlTemplate.Triggers>
-       <Trigger Property=""Tag"" Value=""device""><Setter TargetName=""cycle"" Property=""Visibility"" Value=""Visible""/><Setter TargetName=""tile"" Property=""Height"" Value=""39""/></Trigger>
+       <Trigger Property=""Tag"" Value=""device""><Setter TargetName=""chevron"" Property=""Visibility"" Value=""Visible""/><Setter TargetName=""tile"" Property=""Height"" Value=""39""/></Trigger>
+       <Trigger Property=""Tag"" Value=""adapter""><Setter TargetName=""caption"" Property=""Grid.ColumnSpan"" Value=""2""/><Setter TargetName=""tile"" Property=""Height"" Value=""41""/></Trigger>
+       <Trigger Property=""Tag"" Value=""automatic""><Setter Property=""Foreground"" Value=""#A6DFFF""/></Trigger>
+       <Trigger Property=""Tag"" Value=""mode""><Setter TargetName=""tile"" Property=""Height"" Value=""39""/></Trigger>
        <Trigger Property=""IsCheckable"" Value=""True""><Setter TargetName=""track"" Property=""Visibility"" Value=""Visible""/></Trigger>
        <Trigger Property=""IsChecked"" Value=""True"">
         <Setter TargetName=""track"" Property=""Background"" Value=""#86D4FA""/>
@@ -136,6 +194,7 @@ namespace GlassMonitor
  <Separator/>
  <MenuItem Header=""登录后自动启动"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <MenuItem Header=""GPU"" Tag=""device"" StaysOpenOnClick=""True""/>
+ <MenuItem Header=""增强采集"" Tag=""mode"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <Separator/>
  <MenuItem Header=""退出小组件"" Tag=""quit""/>
 </ContextMenu>";
@@ -214,6 +273,16 @@ namespace GlassMonitor
             return Geometry.Parse("M5,8 H13 Q15,8 15,10 V14 Q15,16 13,16 H5 Q3,16 3,14 V10 Q3,8 5,8 M9,11 V13 " + (closed ? "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5 V8" : "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5"));
         }
 
+        TextBlock modeStatus;
+        void UpdateMode()
+        {
+            var item = Option(5);
+            item.IsChecked = enhanced != null;
+            modeStatus.Text = enhanced == null ? "基础模式" :
+                link == LinkState.Ready ? "增强模式" :
+                link == LinkState.Initializing || link == LinkState.Offline ? "等待连接" : "增强数据不可用";
+        }
+
         void BuildMenu()
         {
             controls = (ContextMenu)System.Windows.Markup.XamlReader.Parse(MenuDesign);
@@ -224,12 +293,20 @@ namespace GlassMonitor
             controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
             Option(1).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
             Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
-            Option(6).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(7).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
             Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
-            Option(4).Click += delegate
+            Option(5).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
+            var mode = new StackPanel();
+            mode.Children.Add(new TextBlock { Text = "增强采集", FontSize = 11.4 });
+            modeStatus = new TextBlock { FontSize = 9.6, Foreground = B(label) };
+            mode.Children.Add(modeStatus);
+            Option(5).Header = mode;
+            Option(5).Click += delegate
             {
-                CycleGpu();
+                SetEnhanced(Option(5).IsChecked);
+                UpdateMode();
             };
+            UpdateMode();
             Option(0).Click += delegate
             {
                 bool before = locked;
@@ -266,7 +343,7 @@ namespace GlassMonitor
 
                 Option(3).IsChecked = AutoRun();
             };
-            Option(6).Click += delegate
+            Option(7).Click += delegate
             {
                 controls.IsOpen = false;
                 Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
@@ -276,11 +353,18 @@ namespace GlassMonitor
                 if (e.Key == System.Windows.Input.Key.Escape)
                 {
                     e.Handled = true;
-                    Dismiss();
+                    if (Option(4).IsSubmenuOpen) Option(4).IsSubmenuOpen = false;
+                    else Dismiss();
                 }
             };
             controls.AddHandler(System.Windows.Input.Mouse.PreviewMouseDownOutsideCapturedElementEvent, new System.Windows.Input.MouseButtonEventHandler(delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
             {
+                var parent = Option(4);
+                if (parent.IsSubmenuOpen)
+                {
+                    var popup = parent.Template.FindName("PART_Popup", parent) as System.Windows.Controls.Primitives.Popup;
+                    if (popup != null && popup.Child != null && popup.Child.IsMouseOver) return;
+                }
                 if (inMenu)
                 {
                     e.Handled = true;
@@ -426,6 +510,7 @@ namespace GlassMonitor
             if (controls == null)
                 BuildMenu();
             GpuHeader();
+            UpdateMode();
             Option(0).IsChecked = locked;
             Option(0).Icon = Padlock(locked);
             Option(3).IsChecked = AutoRun();

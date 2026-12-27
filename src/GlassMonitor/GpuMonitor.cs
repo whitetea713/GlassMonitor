@@ -163,6 +163,9 @@ namespace GlassMonitor
 
         readonly System.Collections.Generic.List<int> expiredFans = new System.Collections.Generic.List<int>();
 
+        // A pump header can report zero even when no pump is connected.
+        readonly System.Collections.Generic.HashSet<int> activePumps = new System.Collections.Generic.HashSet<int>();
+
         void UpdateFans(SensorSnapshot frame, DateTime utc, GpuDetails details)
         {
             if (details != null && details.Fan.At(utc).Valid)
@@ -185,6 +188,11 @@ namespace GlassMonitor
                     var r = entry.Reading.At(utc);
                     if (entry.Metric != Metric.FanSpeed || slot == 0 || r.Source != Source.SensorHost ||
                         r.Unit != Unit.Rpm || !r.Valid || r.Value < 0 || r.Value >= 30000) continue;
+                    if (slot >= 400)
+                    {
+                        if (r.Value > 0) activePumps.Add(slot);
+                        else if (!activePumps.Contains(slot)) continue;
+                    }
                     Fan fan;
                     if (!boardFans.TryGetValue(slot, out fan))
                         boardFans.Add(slot, fan = new Fan { name = BoardSlots.Label(slot) });
@@ -226,6 +234,7 @@ namespace GlassMonitor
             // Capture the UI selection. A late result stays on its own adapter frame.
             string selected = current == null ? chosen : current.card.Id;
             var previous = current;
+            var requested = chosen;
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Frame[] next = null;
@@ -265,6 +274,13 @@ namespace GlassMonitor
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
                     pending = false;
+                    if (chosen != requested)
+                    {
+                        // A poll that started before a manual change targeted another adapter.
+                        skipPoll = false;
+                        PollAdapters();
+                        return;
+                    }
                     profile = supply;
                     skipPoll = supply.Economy;
                     if (next != null && (next.Length > 0 || devices.Length == 0 || DateTime.UtcNow - lastGpu > Reading.Lifetime))
@@ -293,11 +309,15 @@ namespace GlassMonitor
                     graphics[i] = -1;
                 gpuGHz = double.NaN;
                 temp = power = "";
-                vramMax = 0;
+                vram = vramMax = 0;
+                showVram = current != null && !current.asleep;
+                memoryWait = 0;
+                Video(DateTime.UtcNow, null);
             }
 
             if (current != null && current.asleep)
             {
+                fansShown.Remove(gpuFan);
                 gpuFan.speed = gpuVoltage = double.NaN;
                 gpuGHz = double.NaN;
                 temp = power = "";

@@ -203,7 +203,7 @@ namespace GlassMonitor
         bool showVram = true;
         void Fit()
         {
-            if (inMenu || dragging)
+            if (dragging)
                 return;
             settling++;
             int rows = (fansShown.Count + 2) / 3;
@@ -223,7 +223,7 @@ namespace GlassMonitor
             }
             else if (++memoryWait >= 12)
                 showVram = false;
-            if (settling < 6 || layoutTicks < 4)
+            if (settling < 6 || (layoutTicks < 4 && !(inMenu && rows != fanRows && vh == videoHeight)))
                 return;
             if (fanRows == rows && videoHeight == vh)
                 return;
