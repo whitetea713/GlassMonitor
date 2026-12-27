@@ -19,6 +19,7 @@ SensorHost 是独立的 x64 进程，开发版保留控制台，可选安装包�
 
 - SensorHost.exe --simulate 加非零的 32 位十六进制 GUID，写一帧模拟数据，回车或 EOF 退出。
 - SensorHost.exe --probe 读取真实 CPU，预热后每秒发一帧，三帧后退出。运行 tests\Cpu.ps1 -Probe 可从另一个进程核对正式通道，要求没有其他发布者，且至少有一个可识别的传感器。无有效数值时也检查状态传输。仅运行 tests\Cpu.ps1 则只测内存中的映射与降级。
+- tests\Hardware.ps1 -Probe 使用随机 GUID 单独采集 10 帧。增加 -Soak 后改用 --soak-hardware 采集 300 帧，增加 -Elevate 才会请求 UAC。探针与正式通道隔离，但共享物理芯片，勿并发运行多个探针。测试目录保存逐帧数据。分别检查收到的帧数、通过接收端校验的主板 Vcore 数、其中来自本机库的帧数、最大时间间隔和最长连续缺失。没有该传感器的平台允许电压缺失，通信通过不代表硬件覆盖。
 - SensorHost.exe --cpu 按相同节拍持续采集，Ctrl+C 退出。运行前检查是否有其他底层监控软件占用硬件。程序不安装驱动，不尝试提升权限，不主动配置主板、风扇或传感器。
 - 开发版可用 GlassMonitor.exe --enhanced 读取正式通道。增强包由 enhanced.flag 和当前账户已安装的采集器共同启用。普通启动不访问该通道。没有配置迁移，已运行的单实例不会切换模式。启动参数不合法时 SensorHost 返回 2，采集失败时返回 1 并关闭通道。
 
@@ -49,7 +50,9 @@ v1 布局保持不变。下列实例号固定指向 LHM 的硬件标识、类型
 
 v1 的字段、最大长度、来源枚举和时间戳规则不变。旧读端能跳过未识别的实例。新读端收到旧发布者的数据时，不为缺失的新指标补值。
 
-- CPU 电压优先保留可确认的 CPU 遥测。主板只匹配 Vcore、CPU Vcore、CPU Core Voltage。实例 7、8、9 依次表示本机 LHM、LHM/OHM 共享 WMI、可选厂商接口。厂商电压还须明确标注 mV。Actual VRM Core Input Voltage、VID、CPU Core 和编号电压均不替代 Vcore。Vcore 仅表示上游标注的主板通道，未校准物理测点。[锁定版本 Nuvoton 读数](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/3d331e3370efb858411f19511373eff65a218701/LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/Nct677X.cs#L674)可能返回 2.040 V 满量程值。采集端和接收端都拒绝越界电压。连续两次读到无效的具名主板核心电压后，至多每分钟通过库重新打开一次主板组。不尝试直接写寄存器。
+- CPU 电压优先保留可确认的 CPU 遥测。主板只匹配 Vcore、CPU Vcore、CPU Core Voltage。实例 7、8、9 依次表示本机 LHM、LHM/OHM 共享 WMI、可选厂商接口。厂商电压还须明确标注 mV。Actual VRM Core Input Voltage、VID、CPU Core 和编号电压均不替代 Vcore。Vcore 仅表示上游标注的主板通道，未校准物理测点。[锁定版本 Nuvoton 读数](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/3d331e3370efb858411f19511373eff65a218701/LibreHardwareMonitorLib/Hardware/Motherboard/Lpc/Nct677X.cs#L674)可能返回 2.040 V 满量程值。采集端和接收端都拒绝越界电压。普通无效值连续两次后，至多每分钟通过库重新打开一次主板组。
+- 同一芯片、同一更新中，具名 Vcore 呈 2.040 V 且至少另外两路同时呈 2.040 或 4.080 V，视为整组读取异常。丢弃该芯片当帧数据，包括可疑的零转速。仅通过库的公开开关重新枚举主板组，当帧最多重试一次，重新检查读数新鲜度。无旧值填充，无寄存器直写或自定义解锁。该特征用于识别一类故障，不能确定外部进程责任。
+- 重试失败后等待 5、10、20、40、60 秒，最长 60 秒。成功但重枚举耗时超过 200 ms 则暂停重试 10 秒。正常扫描监控进程间隔 10 秒，重试前若扫描结果已满 2 秒则提前复查。进程名避让仅为尽力检测，不保证发现所有监控程序或服务。
 - 风扇实例为来源偏移（LHM 0、共享 WMI 1000、厂商 2000）加接口类别（CPU 100、CPU OPT 200、机箱 300、AIO 400、Pump 500、W_PUMP 600）再加 1 至 99 的接口序号。按接口独立选源。同一路径去重，不同路径在同一来源内争用同一个槽时放弃该层。0 RPM 是有效值。编号 Fan #1 等没有接线语义，不按转速、序号或风扇数量猜用途。短时掉线保留位置并清空读数，超过 5 秒收起。未找到有效增强电压时留空，不挪动其他仪表。
 - 在确认的台式供电条件下尝试本机主板库和可选的 aaHM.acpiHmData2.1 进程外只读接口。只请求 Refresh 与名称、标识、当前值。未安装或失败会退避。不注册 COM。检测到已运行的 LibreHardwareMonitor 或 OpenHardwareMonitor 时，读取其公开 WMI Sensor 数据，并避免再次直接探测芯片。对部分常见监控工具也暂停直接主板访问。外部 WMI 没有统一采集时间，记录的是本次查询时间。不支持未公开 WMI 的其他共享格式。
 - GPU 电压按 PCI 总线、插槽和功能编码为 16 位实例。普通权限卡片用同一会话的具名事件表明当前需要的 GPU，采集器独立验证设备、供电及 D0 状态。仅在可唯一识别的台式 NVIDIA 或 AMD 独显上读取 GPU Core Voltage 或电压类型的 GPU Core。缺失、歧义、休眠、换卡时不沿用旧值。为避免隐式枚举 Intel 核显，首次加载 GPU 组时需重建 LHM CPU 组并重新预热，可能跳过一拍。未使用厂商写入或风扇控制 API。第三方库内部的芯片初始化由上游实现决定。

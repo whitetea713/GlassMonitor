@@ -11,29 +11,69 @@ namespace GlassMonitor
     {
         readonly Computer computer;
         object asus;
-        DateTime vendorRetry, scan, nextReopen;
-        int failedCore;
+        DateTime vendorRetry;
+        long lastScan = -10000;
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        readonly BoardRecovery recovery = new BoardRecovery();
         bool libre, open, avoidChip;
 
         public BoardProvider(Computer computer) { this.computer = computer; }
 
-        static bool Running(string name)
+        void ScanMonitors(long now, int interval)
         {
-            var matches = Process.GetProcessesByName(name);
-            foreach (var process in matches) process.Dispose();
-            return matches.Length != 0;
+            if (now - lastScan < interval) return;
+            bool lhm = false, ohm = false, other = false;
+            var processes = Process.GetProcesses();
+            try
+            {
+                foreach (var process in processes)
+                {
+                    string name;
+                    try { name = process.ProcessName; }
+                    catch (InvalidOperationException) { continue; } // exited during enumeration
+                    switch (name.ToUpperInvariant())
+                    {
+                        case "LIBREHARDWAREMONITOR": lhm = true; break;
+                        case "OPENHARDWAREMONITOR": ohm = true; break;
+                        case "HWINFO64": case "HWINFO32": case "HWMONITOR": case "HWMONITORPRO":
+                        case "AIDA64": case "FANCONTROL": case "ARGUSMONITOR": other = true; break;
+                    }
+                }
+            }
+            finally { foreach (var process in processes) process.Dispose(); }
+            libre = lhm;
+            open = ohm;
+            avoidChip = lhm || ohm || other;
+            lastScan = now;
         }
 
-        static void ReadChip(IHardware hardware, BoardReadings result)
+        static bool ReadChip(IHardware hardware, BoardReadings result)
         {
             foreach (var s in hardware.Sensors)
                 if (s.SensorType == SensorType.Voltage || s.SensorType == SensorType.Fan) s.ResetMin();
             hardware.Update();
-            foreach (var s in hardware.Sensors)
-                if (s.SensorType == SensorType.Fan || s.SensorType == SensorType.Voltage)
+            var sensors = hardware.Sensors;
+            var sample = new ChipSample();
+            foreach (var s in sensors)
+                if (s.SensorType == SensorType.Voltage && s.Min.HasValue && s.Value.HasValue)
+                    sample.Observe(s.Name, s.Value.Value);
+            // Discard the entire corrupt chip sample, including spurious fan zeros.
+            bool blocked = sample.Inaccessible;
+            foreach (var s in sensors)
+                if (!blocked && (s.SensorType == SensorType.Fan || s.SensorType == SensorType.Voltage))
                     result.Add(BoardOrigin.Library, s.Identifier.ToString(), s.Name, s.SensorType == SensorType.Voltage,
                         s.Min.HasValue && s.Value.HasValue ? s.Value.Value : double.NaN);
-            foreach (var child in hardware.SubHardware) ReadChip(child, result);
+            foreach (var child in hardware.SubHardware) blocked |= ReadChip(child, result);
+            return blocked;
+        }
+
+        BoardReadings ReadBoards(out bool blocked)
+        {
+            var result = new BoardReadings();
+            blocked = false;
+            foreach (var board in computer.Hardware)
+                if (board.HardwareType == HardwareType.Motherboard) blocked |= ReadChip(board, result);
+            return result;
         }
 
         static void Shared(string provider, BoardReadings result)
@@ -119,27 +159,27 @@ namespace GlassMonitor
         public BoardReadings Read(bool desktop)
         {
             var result = new BoardReadings();
-            if (DateTime.UtcNow >= scan)
-            {
-                libre = Running("LibreHardwareMonitor");
-                open = Running("OpenHardwareMonitor");
-                avoidChip = libre || open || Running("HWiNFO64") || Running("HWiNFO32") ||
-                    Running("HWMonitor") || Running("AIDA64");
-                scan = DateTime.UtcNow.AddSeconds(10);
-            }
             try
             {
+                ScanMonitors(clock.ElapsedMilliseconds, 10000);
                 computer.IsMotherboardEnabled = desktop && !avoidChip;
                 if (computer.IsMotherboardEnabled)
-                    foreach (var board in computer.Hardware)
-                        if (board.HardwareType == HardwareType.Motherboard) ReadChip(board, result);
-                failedCore = result.RejectedCore && !result.HasDirectCore ? failedCore + 1 : 0;
-                // Recover through the public API only. Never force a register unlock or spin on bad data.
-                if (failedCore >= 2 && DateTime.UtcNow >= nextReopen)
                 {
-                    nextReopen = DateTime.UtcNow.AddMinutes(1);
-                    computer.IsMotherboardEnabled = false;
-                    failedCore = 0;
+                    bool blocked;
+                    result = ReadBoards(out blocked);
+                    long start = clock.ElapsedMilliseconds;
+                    if (recovery.Begin(start, blocked, result.RejectedCore, result.HasDirectCore))
+                    {
+                        // Re-enumerate only the board group. Never merge old and new chip samples.
+                        ScanMonitors(start, 2000);
+                        computer.IsMotherboardEnabled = false;
+                        if (!avoidChip)
+                        {
+                            computer.IsMotherboardEnabled = true;
+                            result = ReadBoards(out blocked);
+                            if (result.HasDirectCore) recovery.Recovered(start, clock.ElapsedMilliseconds);
+                        }
+                    }
                 }
             }
             catch (Exception e) { Trace.WriteLine(e.Message); avoidChip = true; }

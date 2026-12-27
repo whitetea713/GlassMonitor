@@ -29,16 +29,16 @@ namespace GlassMonitor
                 catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
             }
             Guid id;
-            if (args.Length == 2 && args[0] == "--probe-hardware" &&
+            if (args.Length == 2 && (args[0] == "--probe-hardware" || args[0] == "--soak-hardware") &&
                 Guid.TryParseExact(args[1], "N", out id) && id != Guid.Empty)
             {
-                try { return CpuProvider.Run(true, null, id); }
+                try { return CpuProvider.Run(true, null, id, args[0] == "--soak-hardware"); }
                 catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
             }
             if (args.Length != 2 || args[0] != "--simulate" ||
                 !Guid.TryParseExact(args[1], "N", out id) || id == Guid.Empty)
             {
-                Console.Error.WriteLine("SensorHost --cpu | --probe | --probe-hardware <GUID> | --simulate <32-character test GUID>");
+                Console.Error.WriteLine("SensorHost --cpu | --probe | --probe-hardware <GUID> | --soak-hardware <GUID> | --simulate <32-character test GUID>");
                 return 2;
             }
 

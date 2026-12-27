@@ -1,4 +1,4 @@
-﻿param([switch]$Probe,[switch]$Elevate)
+﻿param([switch]$Probe,[switch]$Elevate,[switch]$Soak)
 $ErrorActionPreference='Stop'
 $src=Join-Path $PSScriptRoot '..\src'
 $folder=Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
@@ -8,7 +8,9 @@ if ($LASTEXITCODE) {throw 'Hardware test build failed'}
 $params=@()
 if ($Probe) { $params += "$src\SensorHost\bin\Release\SensorHost.exe" }
 if ($Elevate -and !$Probe) { throw 'Elevation requires explicit -Probe' }
+if ($Soak -and !$Probe) { throw 'Soak requires explicit -Probe' }
 if ($Elevate) { $params += 'elevate' }
+if ($Soak) { $params += 'soak' }
 & "$folder\HardwareTest.exe" @params
 if ($LASTEXITCODE) {throw 'Hardware test failed'}
 if ($Probe) { Write-Output "Captured samples in $folder" }

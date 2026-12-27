@@ -64,7 +64,7 @@ namespace GlassMonitor
             return cpu;
         }
 
-        public static int Run(bool probe, ClientLease lease = null, Guid probeId = default(Guid))
+        public static int Run(bool probe, ClientLease lease = null, Guid probeId = default(Guid), bool soak = false)
         {
             bool extras = !probe || probeId != Guid.Empty;
             var channel = new SensorChannel(probeId, probeId != Guid.Empty);
@@ -108,7 +108,7 @@ namespace GlassMonitor
                         if (probe)
                         {
                             Console.WriteLine("FRAME {0} {1}", now.Ticks, entries.Count);
-                            if (round == (extras ? 9 : 2))
+                            if (round == (extras ? (soak ? 299 : 9) : 2))
                             {
                                 stop.WaitOne(1000); // Leave the last probe frame available to the reader.
                                 break;

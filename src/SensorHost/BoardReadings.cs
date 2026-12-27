@@ -6,6 +6,52 @@ namespace GlassMonitor
 {
     internal enum BoardOrigin { Library, Shared, Vendor }
 
+    // Per chip and per update. A single bad voltage or stopped fan is not a bus failure.
+    internal struct ChipSample
+    {
+        int saturated;
+        bool core;
+
+        public void Observe(string name, double volts)
+        {
+            // Full scale of an 8-bit 8 mV ADC, including rails reported with a 2:1 divider.
+            const double full = 255 * 0.008;
+            bool raw = Math.Abs(volts - full) < 0.00001;
+            bool divided = Math.Abs(volts - 2 * full) < 0.00001;
+            if (!raw && !divided) return;
+            saturated++;
+            if (raw && BoardReadings.IsCore(name)) core = true;
+        }
+
+        public bool Inaccessible { get { return core && saturated >= 3; } }
+    }
+
+    internal sealed class BoardRecovery
+    {
+        long next, nextGeneric;
+        int failures, delay = 5;
+
+        // Called once per sampling tick, using elapsed milliseconds.
+        public bool Begin(long now, bool saturated, bool rejected, bool valid)
+        {
+            failures = rejected && !valid ? failures + 1 : 0;
+            if (valid) delay = 5;
+            if (valid || now < next || (!saturated && (failures < 2 || now < nextGeneric))) return false;
+            failures = 0;
+            nextGeneric = now + 60000;
+            next = now + delay * 1000; // applies even when reopening throws
+            delay = Math.Min(60, delay * 2);
+            return true;
+        }
+
+        public void Recovered(long start, long end)
+        {
+            delay = 5;
+            // If detection is expensive, favor the rest of the one-second sensor loop.
+            next = end - start > 200 ? end + 10000 : start + 750;
+        }
+    }
+
     internal sealed class BoardReadings
     {
         sealed class Sample
@@ -25,6 +71,8 @@ namespace GlassMonitor
 
         static readonly Regex Separators = new Regex(@"[\s_#-]");
         static readonly Regex HeaderName = new Regex(@"^([A-Z]+)([1-9][0-9]?)?(?:SPEED)?(?:\(RPM\))?$");
+
+        internal static bool IsCore(string name) { return Identify(name, true) == 0; }
 
         static int Identify(string name, bool voltage)
         {
