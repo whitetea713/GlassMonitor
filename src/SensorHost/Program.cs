@@ -2,8 +2,9 @@
 using System.Reflection;
 
 [assembly: AssemblyTitle("Glass Monitor SensorHost")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.3.0-preview")]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyInformationalVersion("0.3.0")]
 
 namespace GlassMonitor
 {

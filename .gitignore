@@ -34,3 +34,9 @@ portable.flag
 *.binlog
 artifacts/
 TestResults/
+enhanced.flag
+*.bin
+*.verify
+*.err
+**/publish/
+**/releases/

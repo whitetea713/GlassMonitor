@@ -1,4 +1,4 @@
-# SensorHost 第三方组件
+﻿# Glass Monitor 0.3.0 · SensorHost 第三方组件
 
 仅增强采集进程依赖下列组件。基础版 GlassMonitor.exe 单独分发，无需这些包。本仓库不包含第三方二进制文件或 PawnIO 安装程序。
 
@@ -27,4 +27,4 @@
 - HidSharp © 2010–2025 James F. Bellinger，采用 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)。包内 LICENSE.txt 包含版权声明与许可全文。
 - System.* 包采用 [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)，版权归 .NET Foundation 和相应贡献者所有。各包的许可证、版权与第三方声明以对应版本源码和包内文件为准。
 
-发布增强版二进制时一并提供本说明、各组件适用的许可全文、版权及第三方声明。当前仓库只提供源码与开发构建脚本。
+发布增强版二进制时一并提供本说明、各组件适用的许可全文、版权及第三方声明。增强 ZIP 的 licenses 目录随附 MPL-2.0、HidSharp 的 Apache-2.0 全文、.NET MIT 许可及包内第三方声明。BlackSharp.Core、DiskInfoToolkit、RAMSPDToolkit-NDD 的包署名为 Florian K.，LibreHardwareMonitorLib 署名为 LibreHardwareMonitor，System.* 包署名为 © Microsoft Corporation. All rights reserved. 本版本使用系统或显卡驱动提供的 NVML 和可选华硕服务，未再分发这些组件。
