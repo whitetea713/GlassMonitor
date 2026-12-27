@@ -94,6 +94,39 @@ class Smoke
                     Check(gpu >= 0 && vram > 0 && double.IsNaN((double)Field(window, "gpuGHz")) &&
                           (string)Field(window, "temp") == "" && (string)Field(window, "power") == "",
                           "Expected Windows fallback without NVML");
+                if (File.Exists(Path.Combine(folder, "sample.bin")))
+                {
+                    byte[] bytes = File.ReadAllBytes(Path.Combine(folder, "sample.bin"));
+                    var utc = new DateTime(BitConverter.ToInt64(bytes,16), DateTimeKind.Utc);
+                    var protocol = assembly.GetType("GlassMonitor.SensorProtocol", true);
+                    var frame = protocol.GetMethod("Decode").Invoke(null, new object[]{bytes,false,utc});
+                    var method = type.GetMethod("UpdateFans", Members);
+                    var details = Field(Field(window, "current"), "details");
+                    // Align the separately sampled GPU fan with the recorded board clock.
+                    if (details != null)
+                    {
+                        var fanReading = Field(details, "Fan");
+                        details = Activator.CreateInstance(details.GetType(), utc, double.NaN, double.NaN, double.NaN, Field(fanReading,"Value"));
+                    }
+                    for (int i = 0; i < 6; i++)
+                    {
+                        method.Invoke(window, new object[]{frame,utc,details});
+                        type.GetMethod("Fit", Members).Invoke(window,null);
+                    }
+                    var fans = (System.Collections.IList)Field(window, "fansShown");
+                    var seen = new System.Collections.Generic.HashSet<string>();
+                    foreach (var fan in fans)
+                    {
+                        string label = (string)fan.GetType().GetProperty("name").GetValue(fan,null);
+                        double rpm = (double)fan.GetType().GetProperty("speed").GetValue(fan,null);
+                        Console.WriteLine("UI replay {0} {1} RPM", label, rpm);
+                        Check(seen.Add(label) && rpm >= 0, "Duplicate or unavailable RPM");
+                    }
+                    Check(seen.Contains("CPU") && seen.Contains("CASE") && seen.Contains("AIO"), "Expected named board fans");
+                    Check((int)Field(window,"fanRows") == (fans.Count+2)/3, "Dynamic fan rows");
+                    method.Invoke(window, new object[]{frame,utc.AddSeconds(6),null});
+                    Check(fans.Count <= 1, "Expired board fans not removed");
+                }
                 Check(cpu >= 0 && cpu <= 100 && ram > 0 && (int)Field(window, "samples") > 2, "No CPU/RAM readings");
                 Check(valid > 0, "Missing per-processor PDH counters");
                 if (gpu < 0 || vram <= 0) Console.WriteLine("GPU data unavailable. Check device and Windows GPU counters.");

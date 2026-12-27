@@ -8,6 +8,7 @@ namespace GlassMonitor
         {
             public Adapter card;
             public int power;
+            public int VoltageKey = -1;
             public GpuDetails details;
             public Reading Usage, Used, Limit;
             public bool unified;

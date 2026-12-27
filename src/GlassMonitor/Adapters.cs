@@ -99,11 +99,19 @@ namespace GlassMonitor
             return BitConverter.ToInt32(value, 0);
         }
 
-        public string PciBusId()
+        public int PciKey()
         {
             int bus = PciProperty(0x16), address = PciProperty(0x1d);
             int slot = address >> 16, function = address & 0xffff;
-            if (bus < 0 || bus > 255 || slot < 0 || slot > 31 || function > 7) return null;
+            if (bus < 0 || bus > 255 || slot < 0 || slot > 31 || function > 7) return -1;
+            return (bus << 8) | (slot << 3) | function;
+        }
+
+        public string PciBusId()
+        {
+            int key = PciKey();
+            if (key < 0) return null;
+            int bus = key >> 8, slot = (key >> 3) & 31, function = key & 7;
             return string.Format("0000:{0:X2}:{1:X2}.{2}", bus, slot, function);
         }
 

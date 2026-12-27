@@ -10,6 +10,22 @@ namespace GlassMonitor
         readonly SensorReader reader = new SensorReader();
         readonly EventWaitHandle pulse;
         readonly Action requestStart;
+        EventWaitHandle gpu;
+        int device = -1;
+
+        public void SelectGpu(int pci)
+        {
+            if (pci == device) return;
+            if (gpu != null) { gpu.Dispose(); gpu = null; }
+            device = -1;
+            if (pci < 0 || closed) return;
+            try
+            {
+                gpu = new EventWaitHandle(true, EventResetMode.ManualReset, new SensorChannel(Guid.Empty).Gpu(pci));
+                device = pci;
+            }
+            catch (Exception e) { Trace.WriteLine(e.Message); }
+        }
         readonly Stopwatch clock = Stopwatch.StartNew();
         internal readonly RetrySchedule Retry = new RetrySchedule();
         int pending;
@@ -55,6 +71,7 @@ namespace GlassMonitor
         public void Dispose()
         {
             closed = true;
+            SelectGpu(-1);
             if (pulse != null) pulse.Dispose();
         }
     }

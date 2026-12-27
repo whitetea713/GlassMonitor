@@ -55,13 +55,16 @@ namespace GlassMonitor
         public string Pulse { get { return Name + ".Client"; } }
         public string Gate { get { return Name + ".Gate"; } }
 
-        public SensorChannel(Guid testId)
+        public string Gpu(int pci) { return Name + ".GPU." + pci.ToString("X4"); }
+
+        public SensorChannel(Guid testId, bool hardwareProbe = false)
         {
+            if (hardwareProbe && testId == Guid.Empty) throw new ArgumentException("Missing probe ID");
             using (var user = WindowsIdentity.GetCurrent()) Owner = user.User;
-            Simulated = testId != Guid.Empty;
+            Simulated = testId != Guid.Empty && !hardwareProbe;
             using (var process = Process.GetCurrentProcess())
                 Name = @"Local\GlassMonitor.SensorHost." + Owner.Value + "." + process.SessionId +
-                       (Simulated ? ".Test." + testId.ToString("N") : ".Live");
+                       (hardwareProbe ? ".Probe." + testId.ToString("N") : Simulated ? ".Test." + testId.ToString("N") : ".Live");
         }
     }
 

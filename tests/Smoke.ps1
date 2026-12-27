@@ -1,4 +1,4 @@
-﻿param([switch]$CycleGpu, [switch]$RequireNvml, [switch]$ExpectPassive)
+﻿param([string]$Replay, [switch]$CycleGpu, [switch]$RequireNvml, [switch]$ExpectPassive)
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot '..\src\GlassMonitor'
 $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
@@ -6,11 +6,12 @@ $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 Copy-Item -LiteralPath "$src\bin\Release\GlassMonitor.exe" -Destination $folder
 New-Item -ItemType File -Path "$folder\portable.flag" | Out-Null
+if ($Replay) { Copy-Item -LiteralPath $Replay -Destination "$folder\sample.bin" }
 $files = Get-ChildItem $src -File -Filter '*.cs'
 if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Process\.Start') {
     throw 'Unexpected hardware or helper dependency in the basic build.'
 }
-& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuSelection.cs"
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuAccess.cs" "$src\GpuSelection.cs"
 if ($LASTEXITCODE) { throw 'Sensor tests build failed' }
 & "$folder\ReadingsTest.exe"
 if ($LASTEXITCODE) { throw 'Sensor tests failed' }

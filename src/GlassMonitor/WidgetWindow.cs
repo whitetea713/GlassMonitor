@@ -169,13 +169,16 @@ namespace GlassMonitor
         {
             DateTime utc = DateTime.UtcNow;
             var sample = system.Collect(utc);
+            SensorSnapshot frame = null;
             if (enhanced != null)
             {
                 var now = DateTime.UtcNow;
-                var frame = enhanced.Collect(now);
+                frame = enhanced.Collect(now);
                 cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");
                 cpuW = F(EnhancedValue(frame, Metric.CpuPower, Unit.Watts, now), "0");
                 cpuVoltage = EnhancedValue(frame, Metric.CpuVoltage, Unit.Volts, now);
+                if (double.IsNaN(cpuVoltage))
+                    cpuVoltage = BoardSlots.Voltage(frame, Metric.CpuVoltage, -1, now);
             }
             Array.Copy(cpu, 1, cpu, 0, 59);
             Array.Copy(graphics, 1, graphics, 0, 59);
@@ -186,7 +189,7 @@ namespace GlassMonitor
             for (int i = 0; i < bars.Length; i++)
                 Sample(bars[i], sample.Processors == null ? double.NaN : sample.Processors[i].Value);
             BarText();
-            Video(utc);
+            Video(DateTime.UtcNow, frame);
             Fit();
             PollAdapters();
             samples = Math.Min(60, samples + 1);

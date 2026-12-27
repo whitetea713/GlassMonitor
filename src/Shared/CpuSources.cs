@@ -32,7 +32,7 @@ namespace GlassMonitor
         {
             if (Unit == Unit.Celsius) return value > 0 && value <= 150;
             if (Unit == Unit.Watts) return value > 0 && value <= 1500;
-            return value > 0 && value < 3;
+            return BoardSlots.ValidCore(value);
         }
 
         public static CpuSource Identify(string hardware, string name, Unit unit)

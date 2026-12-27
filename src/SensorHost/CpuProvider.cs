@@ -51,28 +51,38 @@ namespace GlassMonitor
             return entries.ToArray();
         }
 
-        public static int Run(bool probe, ClientLease lease = null)
+        static IHardware Cpu(Computer computer)
         {
-            using (var publisher = new SensorPublisher(new SensorChannel(Guid.Empty)))
+            IHardware cpu = null;
+            foreach (var hardware in computer.Hardware)
+            {
+                if (hardware.HardwareType != HardwareType.Cpu) continue;
+                if (cpu != null) throw new NotSupportedException("Multiple CPU packages.");
+                cpu = hardware;
+            }
+            if (cpu == null) throw new NotSupportedException("No CPU detected.");
+            return cpu;
+        }
+
+        public static int Run(bool probe, ClientLease lease = null, Guid probeId = default(Guid))
+        {
+            bool extras = !probe || probeId != Guid.Empty;
+            var channel = new SensorChannel(probeId, probeId != Guid.Empty);
+            var gpu = new GpuVoltage(channel);
+            var computer = new Computer { IsCpuEnabled = true };
+            using (var board = new BoardProvider(computer))
+            using (var publisher = new SensorPublisher(channel))
             // A wedged provider cannot outlive the widget indefinitely. Only our own
             // scheduled process exits, never another monitor or a development probe.
             using (var watchdog = lease == null ? null : new Timer(_ => Environment.Exit(4), null, 30000, Timeout.Infinite))
             using (var stop = new ManualResetEvent(false))
             {
-                var computer = new Computer { IsCpuEnabled = true };
                 ConsoleCancelEventHandler cancel = (s, e) => { e.Cancel = true; stop.Set(); };
                 Console.CancelKeyPress += cancel;
                 try
                 {
                     computer.Open();
-                    IHardware cpu = null;
-                    foreach (var hardware in computer.Hardware)
-                    {
-                        if (hardware.HardwareType != HardwareType.Cpu) continue;
-                        if (cpu != null) throw new NotSupportedException("Multiple CPU packages.");
-                        cpu = hardware;
-                    }
-                    if (cpu == null) throw new NotSupportedException("No CPU detected.");
+                    var cpu = Cpu(computer);
                     Console.WriteLine("{0} {1}", cpu.Identifier, cpu.Name);
                     cpu.Update(); // establish the energy counter baseline
                     var clock = Stopwatch.StartNew();
@@ -83,15 +93,22 @@ namespace GlassMonitor
                         if (stop.WaitOne((int)Math.Max(0, deadline - clock.ElapsedMilliseconds))) break;
                         if (lease != null && !lease.Alive()) break;
                         var now = DateTime.UtcNow;
-                        var entries = Read(cpu, now, probe);
-                        publisher.Publish(now, entries);
+                        var entries = new List<SensorEntry>(Read(Cpu(computer), now, probe));
+                        if (extras)
+                        {
+                            bool desktop = GpuAccess.Current().Desktop;
+                            gpu.Append(computer, entries, now, desktop, probe);
+                            try { board.Read(desktop).Append(entries, now, probe); }
+                            catch (Exception e) { Trace.WriteLine(e.Message); }
+                        }
+                        publisher.Publish(now, entries.ToArray());
                         if (watchdog != null) watchdog.Change(30000, Timeout.Infinite);
                         long elapsed = clock.ElapsedMilliseconds;
                         deadline = Math.Max(deadline + 1000, (elapsed / 1000 + 1) * 1000);
                         if (probe)
                         {
-                            Console.WriteLine("FRAME {0} {1}", now.Ticks, entries.Length);
-                            if (round == 2)
+                            Console.WriteLine("FRAME {0} {1}", now.Ticks, entries.Count);
+                            if (round == (extras ? 9 : 2))
                             {
                                 stop.WaitOne(1000); // Leave the last probe frame available to the reader.
                                 break;

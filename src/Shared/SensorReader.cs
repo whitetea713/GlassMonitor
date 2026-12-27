@@ -12,7 +12,7 @@ namespace GlassMonitor
         readonly SensorChannel channel;
 
         public SensorReader() : this(Guid.Empty) { }
-        internal SensorReader(Guid testId) { channel = new SensorChannel(testId); }
+        internal SensorReader(Guid testId, bool hardwareProbe = false) { channel = new SensorChannel(testId, hardwareProbe); }
 
         public SensorSnapshot Collect(DateTime utc)
         {

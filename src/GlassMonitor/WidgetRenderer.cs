@@ -154,7 +154,8 @@ namespace GlassMonitor
 
             double baseline = y + 34;
             Pair(F(clock, "0.00"), "GHz", 71, baseline, 11.5, 9.3, ink, 0, 2);
-            Pair(volts > 0 && volts < 3 ? F(volts, "0.000") : "—", "V", 138, baseline, 11.5, 9.5, ink, .5, 1.5);
+            if (enhanced == null || BoardSlots.ValidCore(volts))
+                Pair(volts > 0 && volts < 3 ? F(volts, "0.000") : "—", "V", 138, baseline, 11.5, 9.5, ink, .5, 1.5);
             Pair(heat.Length == 0 ? "—" : heat.Replace("°C", ""), "°C", 182, baseline, 11.5, 9.5, ink, .5, 1);
             Pair(powerText.Length == 0 ? "—" : powerText.Replace(" W", ""), "W", 238, baseline, 11.5, 9.5, ink, 1, 1.6);
         }
@@ -182,12 +183,13 @@ namespace GlassMonitor
             Pair(max > 0 ? F(used, "0.0") : "—", "GB", x + 28.5, y + 13, 15, 10, ink, 0, 2.5);
         }
 
-        // Basic mode supplies no privileged readings. Use the existing empty-data layout.
+        // Keep the original empty-data layout when no trusted readings are present.
         double cpuVoltage = double.NaN, gpuVoltage = double.NaN;
         sealed class Fan
         {
             public string name { get; set; }
             public double speed { get; set; }
+            public DateTime lastSeen;
         }
 
         readonly System.Collections.Generic.List<Fan> fansShown = new System.Collections.Generic.List<Fan>();

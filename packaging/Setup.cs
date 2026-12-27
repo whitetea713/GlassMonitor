@@ -7,7 +7,7 @@ using System.Windows.Forms;
 using Host = GlassMonitor.HostInstallation;
 
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.3.0.0")]
 
 namespace GlassMonitor
 {
@@ -32,7 +32,7 @@ namespace GlassMonitor
                 bool remove = Directory.Exists(Host.Folder);
                 string message = remove
                     ? "移除当前用户的增强采集器和专用任务？\n请先退出卡片。个人配置、登录启动选项及驱动均会保留。"
-                    : "启用 CPU 增强采集？\n将安装到 Program Files 并为当前账户创建一个按需运行的高权限任务。仅支持本账户管理员授权，不会安装驱动或打开登录启动。";
+                    : "启用硬件增强采集？\n将安装到 Program Files 并为当前账户创建一个按需运行的高权限任务。仅支持本账户管理员授权，不会安装驱动或打开登录启动。";
                 if (MessageBox.Show(message, Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                     MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 0;
                 var request = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,

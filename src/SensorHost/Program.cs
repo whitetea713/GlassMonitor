@@ -3,13 +3,14 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("Glass Monitor SensorHost")]
 [assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0-protocol-preview")]
+[assembly: AssemblyInformationalVersion("0.3.0-preview")]
 
 namespace GlassMonitor
 {
     internal static class Program
     {
         // One static sample makes timeout behavior observable without any hardware provider.
+        [STAThread]
         static int Main(string[] args)
         {
             if (args.Length == 1 && args[0] == "--managed")
@@ -28,10 +29,16 @@ namespace GlassMonitor
                 catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
             }
             Guid id;
+            if (args.Length == 2 && args[0] == "--probe-hardware" &&
+                Guid.TryParseExact(args[1], "N", out id) && id != Guid.Empty)
+            {
+                try { return CpuProvider.Run(true, null, id); }
+                catch (Exception e) { Console.Error.WriteLine(e.Message); return 1; }
+            }
             if (args.Length != 2 || args[0] != "--simulate" ||
                 !Guid.TryParseExact(args[1], "N", out id) || id == Guid.Empty)
             {
-                Console.Error.WriteLine("SensorHost --cpu | --probe | --simulate <32-character test GUID>");
+                Console.Error.WriteLine("SensorHost --cpu | --probe | --probe-hardware <GUID> | --simulate <32-character test GUID>");
                 return 2;
             }
 

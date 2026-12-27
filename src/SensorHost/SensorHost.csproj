@@ -42,6 +42,13 @@
     </Content>
     <None Include="Restore.ps1" />
     <None Include="dependencies.json" />
+    <Reference Include="System.Management" />
+    <Compile Include="BoardReadings.cs" />
+    <Compile Include="BoardProvider.cs" />
+    <Compile Include="GpuVoltage.cs" />
+    <Compile Include="..\Shared\BoardSlots.cs"><Link>Shared\BoardSlots.cs</Link></Compile>
+    <Compile Include="..\GlassMonitor\Adapters.cs"><Link>Shared\Adapters.cs</Link></Compile>
+    <Compile Include="..\GlassMonitor\GpuAccess.cs"><Link>Shared\GpuAccess.cs</Link></Compile>
     <Compile Include="ClientLease.cs" />
     <Compile Include="CpuProvider.cs" />
     <Compile Include="Program.cs" />

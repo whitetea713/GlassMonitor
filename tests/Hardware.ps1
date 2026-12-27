@@ -1,0 +1,14 @@
+﻿param([switch]$Probe,[switch]$Elevate)
+$ErrorActionPreference='Stop'
+$src=Join-Path $PSScriptRoot '..\src'
+$folder=Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $folder | Out-Null
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\HardwareTest.exe" "$PSScriptRoot\HardwareTest.cs" "$src\Shared\*.cs" "$src\SensorHost\BoardReadings.cs" "$src\GlassMonitor\Adapters.cs" "$src\GlassMonitor\GpuAccess.cs"
+if ($LASTEXITCODE) {throw 'Hardware test build failed'}
+$params=@()
+if ($Probe) { $params += "$src\SensorHost\bin\Release\SensorHost.exe" }
+if ($Elevate -and !$Probe) { throw 'Elevation requires explicit -Probe' }
+if ($Elevate) { $params += 'elevate' }
+& "$folder\HardwareTest.exe" @params
+if ($LASTEXITCODE) {throw 'Hardware test failed'}
+if ($Probe) { Write-Output "Captured samples in $folder" }
