@@ -53,7 +53,7 @@ try {
             } finally { $zip.Dispose() }
         }
         $resources = foreach ($file in $payload) { "/resource:$stage\host\$file,payload.$file" }
-        & "$fx\csc.exe" /nologo /platform:x64 /target:winexe /r:Microsoft.CSharp.dll,System.Windows.Forms.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$bundle\EnhancedSetup.exe" @resources packaging\Setup.cs packaging\Deployment.cs src\Shared\HostInstallation.cs
+        & "$fx\csc.exe" /nologo /platform:x64 /target:winexe /r:Microsoft.CSharp.dll,System.Windows.Forms.dll,System.Drawing.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$bundle\EnhancedSetup.exe" @resources packaging\Setup.cs packaging\Deployment.cs src\Shared\HostInstallation.cs src\Shared\UiLanguage.cs src\GlassMonitor\LocalizedDialog.cs
         if ($LASTEXITCODE) { throw 'Installer build failed' }
         Publish-Bundle Enhanced
         if ($PrepareAcceptance) {

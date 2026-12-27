@@ -134,7 +134,7 @@ namespace GlassMonitor
             History(data, c, y + 17);
             if (name != "CPU" && current != null && current.asleep)
             {
-                T("休眠", 72, y + 22, 10.5, label);
+                T(UiLanguage.Sleeping, 72, y + 22, 10.5, label);
                 return;
             }
 
@@ -301,9 +301,9 @@ namespace GlassMonitor
             else if (videoHeight == 27 && current != null && current.asleep)
             {
                 T(current.card.Integrated ? "iGPU" : "GPU", 16, 76, 10.5, Accent("76E8C6"), true);
-                T("休眠", 238, 75, 10.5, label, false, 1);
+                T(UiLanguage.Sleeping, 238, 75, 10.5, label, false, 1);
                 string model = current.card.Name.Replace("NVIDIA GeForce ", "");
-                if (TextRun(model, 10.5, label, false).Width <= 135)
+                if (TextRun(model, 10.5, label, false).Width <= 166 - TextRun(UiLanguage.Sleeping, 10.5, label, false).Width - 10)
                     T(model, 72, 75, 10.5, label);
             }
             else if (videoHeight == 27 && current != null)

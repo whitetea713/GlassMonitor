@@ -18,7 +18,17 @@ namespace GlassMonitor
         class ThreadBar
         {
             public int group, lp, core = -1, level = -1;
-            public string tag = "", kind = "未分型";
+            public string tag = "";
+            public string Kind
+            {
+                get
+                {
+                    if (tag == "P") return UiLanguage.Text("性能核 · P-Core", "Performance core · P-Core");
+                    if (tag == "E") return UiLanguage.Text("能效核 · E-Core", "Efficiency core · E-Core");
+                    if (tag.Length > 0) return UiLanguage.Text("系统能效类 ", "Efficiency class ") + level;
+                    return level < 0 ? UiLanguage.Text("未识别", "Unknown core type") : UiLanguage.Text("统一类型", "Uniform core type");
+                }
+            }
             public double load = double.NaN;
             public Rect box;
             public bool first;
@@ -181,17 +191,14 @@ namespace GlassMonitor
                 if (!reliable)
                     b.level = -1;
                 b.tag = "";
-                b.kind = reliable ? "统一类型" : "未识别";
                 if (reliable && classes.Count == 2)
                 {
                     bool fast = b.level == classes.Max;
                     b.tag = fast ? "P" : "E";
-                    b.kind = fast ? "性能核 · P-Core" : "能效核 · E-Core";
                 }
                 else if (reliable && classes.Count > 2)
                 {
                     b.tag = "C" + b.level;
-                    b.kind = "系统能效类 " + b.level;
                 }
             }
 

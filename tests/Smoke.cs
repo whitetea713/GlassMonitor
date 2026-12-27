@@ -72,6 +72,44 @@ class Smoke
             menu.RaiseEvent(escape);
             Check(escape.Handled && menu.IsOpen && !gpu.IsSubmenuOpen, "Escape should close submenu only");
         }
+        var language = (MenuItem)menu.Items[6];
+        Check(language.Items.Count == 3, "Language choices");
+        language.IsSubmenuOpen = true;
+        foreach (MenuItem choice in language.Items) { CheckButtons(choice); count++; }
+        var back = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu),
+            Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        menu.RaiseEvent(back);
+        Check(back.Handled && menu.IsOpen && !language.IsSubmenuOpen, "Escape from language menu");
+
+        var type = window.GetType();
+        var target = type.GetField("targetBar", Members);
+        var bar = ((Array)Field(window, "bars")).GetValue(0);
+        var file = (string)Field(window, "pref") + ".language";
+        double originalWidth = menu.Width;
+        foreach (int index in new[] { 2, 1, 0 })
+        {
+            language.IsSubmenuOpen = true;
+            var item = (MenuItem)language.Items[index];
+            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            menu.UpdateLayout();
+            Check(menu.IsOpen && !language.IsSubmenuOpen && item.Icon != null, "Language menu selection");
+            Check(File.ReadAllText(file) == (string)item.CommandParameter, "Language not persisted");
+            if (index == 0) break;
+            bool en = index == 2;
+            Check((string)language.Header == (en ? "Language" : "语言") && menu.Width == (en ? 258 : 206), "Menu translation");
+            Check(((TextBlock)Field(window, "modeStatus")).Text == (en ? "Basic mode" : "基础模式"), "Sensor status translation");
+            if (gpu.HasItems)
+            {
+                var lines = (StackPanel)((MenuItem)gpu.Items[0]).Header;
+                Check(((TextBlock)lines.Children[0]).Text == (en ? "Automatic" : "自动选择"), "Stale GPU choices");
+            }
+            target.SetValue(window, bar);
+            type.GetMethod("BarText", Members).Invoke(window, null);
+            Check(((TextBlock)Field(window, "tipLine")).Text.StartsWith(en ? "Physical core " : "物理核心 "), "Tooltip language");
+            Check(System.Text.RegularExpressions.Regex.IsMatch(((TextBlock)Field(window, "tipDetail")).Text, @"[\u4e00-\u9fff]") != en, "Core type language");
+            target.SetValue(window, null);
+        }
+        Check(menu.Width == originalWidth, "Restore system language");
         Check(menu.IsOpen, "Right click closed menu");
         menu.IsOpen = false;
         Console.WriteLine("PASS menu input on {0} items", count);

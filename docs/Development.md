@@ -17,7 +17,7 @@ Release 目录只需要 GlassMonitor.exe。软件使用 asInvoker 和 Per-Monito
 
 ## 配置
 
-- 普通模式使用 %LocalAppData%\GlassMonitor\Glass.ini、Glass.ini.gpu 和 Glass.ini.mode，分别保存位置与锁定状态、显卡选择和采集模式。
+- 普通模式使用 %LocalAppData%\GlassMonitor\Glass.ini、Glass.ini.gpu、Glass.ini.mode 和 Glass.ini.language，分别保存位置与锁定状态、显卡选择、采集模式和语言选择。
 - 便携模式在 EXE 同目录放一个空文件 portable.flag。配置写入 EXE 所在目录，该目录需要可写。两种模式共享基础版单实例限制，切换模式前请先退出。
 - 如需手动导入旧设置，请先退出基础版，将自己备份中的上述配置文件复制到目标配置目录。程序不会搜索其他安装目录，也不会自动启用开机启动。
 - 登录启动由用户显式切换，使用当前用户 Run 下独立的 GlassMonitor.Basic 值。移动或移除 EXE 前先关闭本版本的登录启动。便携模式开启登录启动时也会写入此项。

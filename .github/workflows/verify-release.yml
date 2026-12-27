@@ -15,18 +15,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.3.2 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
+          gh release download v0.3.3 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
           if ($LASTEXITCODE) { throw 'Release download failed' }
       - name: Verify, launch, install and remove
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $hashes = @{
-            Basic = '50f7172645922cefaec49999cf40ea3bf43f876ed5b10b72f747701394277309'
-            Enhanced = '53e5279ce3d153c18cc889967a6a500bccf7e6a7fbf00727ace89c1351769081'
+            Basic = 'b1439d4bd678145552d58b4f64e6abf1fe6085cc2ac0952291b0603df970a26e'
+            Enhanced = 'e8dab35203be12bf5d39c92f09808f172f1ef522519be5a79e8356e588d9d10f'
           }
           foreach ($edition in $hashes.Keys) {
-            $zip = "GlassMonitor-0.3.2-win-x64-$edition.zip"
+            $zip = "GlassMonitor-0.3.3-win-x64-$edition.zip"
             if ((Get-FileHash $zip).Hash -ne $hashes[$edition]) { throw "Hash mismatch $edition" }
             Expand-Archive -LiteralPath $zip -DestinationPath $edition
           }
@@ -105,7 +105,7 @@ jobs:
             $task = Get-ScheduledTask -TaskName $taskName
             if ($task.Actions.Execute -ne "$dir\SensorHost.exe" -or $task.Actions.Arguments -ne '--managed' -or
                 @($task.Actions).Count -ne 1 -or $task.Triggers -or
-                (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.3.2' -or
+                (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.3.3' -or
                 @(Get-ChildItem $dir -File).Count -ne 14) { throw 'Deployment mismatch' }
             Write-Host 'PASS protected payload and on-demand task installed'
             Write-Host "Session $([Diagnostics.Process]::GetCurrentProcess().SessionId)"

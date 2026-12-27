@@ -36,6 +36,7 @@ namespace GlassMonitor
             Height = 180;
             Opacity = .61;
             Home();
+            UiLanguage.Load(pref);
             bars = Inventory();
             PlaceBars();
             BindBars();
@@ -233,15 +234,15 @@ namespace GlassMonitor
             var next = enable ? EnhancedClient.Open(true) : null;
             if (enable && next == null)
             {
-                MessageBox.Show("请先从可信的完整包运行 EnhancedSetup.exe，确认启用后再打开此开关。当前仍为基础模式。",
-                    "Glass Monitor", MessageBoxButton.OK, MessageBoxImage.Information);
+                LocalizedDialog.Show(UiLanguage.Text("请先从可信的完整包运行 EnhancedSetup.exe，确认启用后再打开此开关。当前仍为基础模式。",
+                    "Run EnhancedSetup.exe from a trusted Enhanced package first, then turn on Enhanced Sensors. Basic mode is still active."));
                 return;
             }
             try { WriteSetting(pref + ".mode", enable ? "enhanced" : "basic"); }
             catch (Exception e)
             {
                 if (next != null) next.Dispose();
-                MessageBox.Show(e.Message, "Glass Monitor");
+                LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法保存采集模式。", "Could not save the sensor mode."), e));
                 return;
             }
             if (enhanced != null) enhanced.Dispose();

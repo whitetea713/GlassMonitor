@@ -24,7 +24,7 @@ namespace GlassMonitor
             {
                 get
                 {
-                    return !card.Known ? "GPU" : card.Integrated ? "核显" : "独显";
+                    return !card.Known ? "GPU" : card.Integrated ? UiLanguage.Text("核显", "Integrated") : UiLanguage.Text("独显", "Discrete");
                 }
             }
         }

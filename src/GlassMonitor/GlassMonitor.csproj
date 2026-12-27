@@ -35,6 +35,8 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Xaml" />
     <Reference Include="WindowsBase" />
@@ -91,6 +93,8 @@
     <Compile Include="..\Shared\SensorProtocol.cs"><Link>Shared\SensorProtocol.cs</Link></Compile>
     <Compile Include="..\Shared\SensorReader.cs"><Link>Shared\SensorReader.cs</Link></Compile>
     <Compile Include="Settings.cs" />
+    <Compile Include="LocalizedDialog.cs" />
+    <Compile Include="..\Shared\UiLanguage.cs"><Link>Shared\UiLanguage.cs</Link></Compile>
     <Compile Include="WidgetMenu.cs" />
     <Compile Include="WidgetRenderer.cs" />
     <Compile Include="WidgetWindow.cs" />

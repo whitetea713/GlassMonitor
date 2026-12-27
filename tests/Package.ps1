@@ -9,8 +9,8 @@ $lines = @(Get-Content "$release\SHA256SUMS.txt")
 if ($lines.Count -ne 2) { throw 'Expected two packages' }
 function Assert-ReleaseVersion([string]$path) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
-    if ($info.ProductVersion -ne '0.3.2' -or $info.FileVersion -ne '0.3.2.0' -or
-        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.2.0') {
+    if ($info.ProductVersion -ne '0.3.3' -or $info.FileVersion -ne '0.3.3.0' -or
+        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.3.0') {
         throw "Unexpected release version in $path"
     }
 }
@@ -25,7 +25,7 @@ foreach ($edition in 'Basic','Enhanced') {
     foreach ($notice in 'LICENSE','PRIVACY.md') {
         if ((Get-FileHash "$app\$notice").Hash -ne (Get-FileHash "$PSScriptRoot\..\$notice").Hash) { throw "Bad $notice" }
     }
-    if (!(Select-String -SimpleMatch '/tree/v0.3.2' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
+    if (!(Select-String -SimpleMatch '/tree/v0.3.3' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
     if (!(Test-Path "$app\portable.flag") -or !(Test-Path "$app\GlassMonitor.exe")) { throw 'Missing portable app' }
     if (Get-ChildItem -Path $app -Recurse -File | Where-Object {
         $_.FullName -ne "$app\licenses\PawnIO.Modules\include\pawnio.inc" -and
@@ -70,3 +70,7 @@ if ((Get-FileHash "$folder\Basic\GlassMonitor.exe").Hash -ne (Get-FileHash "$fol
     throw 'Mismatched clients'
 }
 Write-Output 'PASS same ordinary-permission client'
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /r:System.Windows.Forms.dll,System.Drawing.dll /out:"$folder\LocalizationTest.exe" "$PSScriptRoot\LocalizationTest.cs"
+if ($LASTEXITCODE) { throw 'Localization test build failed' }
+& "$folder\LocalizationTest.exe" "$folder\Basic\GlassMonitor.exe" "$folder\Enhanced\EnhancedSetup.exe"
+if ($LASTEXITCODE) { throw 'Localization tests failed' }

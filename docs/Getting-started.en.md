@@ -1,18 +1,18 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.3.2](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.2)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11. Start in basic mode to see what your hardware reports.
 
 ## 1. Verify the download
 
-Under **Assets**, download one ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.2/SHA256SUMS.txt). The automatically generated Source code archives are for development.
+Under **Assets**, download one ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/SHA256SUMS.txt). The automatically generated Source code archives are for development.
 
 Open PowerShell in the download folder and run the line matching your ZIP.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.3.2-win-x64-Basic.zip -Algorithm SHA256
-Get-FileHash .\GlassMonitor-0.3.2-win-x64-Enhanced.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.3-win-x64-Basic.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.3-win-x64-Enhanced.zip -Algorithm SHA256
 ```
 
 Compare the full hash with the line for that filename, ignoring case. Stop if they differ. The release is unsigned. Checksums help detect damaged files but cannot establish publisher identity.
@@ -23,22 +23,27 @@ Extract **all files** to a permanent folder only you can write to. Keep portable
 
 Drag with the left mouse button. Right-click the widget to open the menu, then left-click to choose. Switches leave the menu open. Click outside to dismiss it.
 
-| Chinese label | Action |
+**Language** changes the interface immediately. System Default follows the Windows display language at startup. Simplified Chinese displays Chinese. English and all unsupported languages use English. To switch from Chinese, choose **语言 → English**.
+
+The installer uses the preference saved by the widget in the same folder. To change it before installation, open GlassMonitor.exe there, select a language, quit and then start EnhancedSetup.exe. A separate portable folder has its own settings. Windows controls the language of UAC prompts.
+
+| Menu item | Action |
 | --- | --- |
-| 锁定位置 | Lock or unlock the widget position |
-| 移回右上角 | Return to the top right of the primary screen |
-| 登录后自动启动 | Start at sign-in using the current path |
-| GPU → 自动选择 | Choose automatically or pick an adapter by name |
-| 增强采集 | Connect to the optional sensor host |
-| 退出小组件 | Quit. Run GlassMonitor.exe again to reopen |
+| Lock Position | Lock or unlock the widget position |
+| Reset Position | Return to the top right of the primary screen |
+| Launch at Login | Start at sign-in using the current path |
+| GPU → Automatic | Choose automatically or pick an adapter by name |
+| Enhanced Sensors | Connect to the optional sensor host |
+| Language | System Default, 简体中文 or English |
+| Quit Glass Monitor | Quit. Run GlassMonitor.exe again to reopen |
 
 ## 3. Optional enhanced sensors
 
 Skip this section if the basic readings are enough. The installer creates a protected folder under Program Files and a per-account elevated task that runs on demand. All copies under the same account share the component. It does not install a driver.
 
 1. Quit the widget. Extract the Enhanced ZIP to a separate, trusted folder. Keep it for removal.
-2. Run **EnhancedSetup.exe**. Confirm **启用** (enable) and approve UAC with the same account. If you see **移除** (remove), an installation already exists. Cancel and check the installed version before proceeding. A different administrator account cannot approve on your behalf.
-3. Open the widget normally and check **增强采集**. With no saved preference, the Enhanced folder connects to an installed host automatically. A Basic folder can use it by switching the option on. A saved setting takes priority.
+2. Run **EnhancedSetup.exe**. Choose **Yes** to enable Enhanced Sensors and approve UAC with the same account. If asked to remove the sensor host, an installation already exists. Cancel and check the installed version before proceeding. A different administrator account cannot approve on your behalf.
+3. Open the widget normally and check **Enhanced Sensors**. With no saved preference, the Enhanced folder connects to an installed host automatically. A Basic folder can use it by switching the option on. A saved setting takes priority.
 4. Allow a few seconds for initialization. Turning the switch off stops requesting data but leaves the component installed.
 
 ## Troubleshooting
@@ -50,8 +55,8 @@ Skip this section if the basic readings are enough. The installer creates a prot
 
 ## Upgrade or remove
 
-Turn off startup at sign-in and quit first. Back up the portable folder. To upgrade an installed sensor host, wait for it to exit, use the old EnhancedSetup.exe to confirm **移除**, then use the new installer to enable it. Updating the widget alone leaves the host unchanged.
+Turn off startup at sign-in and quit first. Back up the portable folder. To upgrade an installed sensor host, wait for it to exit, use the old EnhancedSetup.exe to confirm removal, then use the new installer to enable it. Updating the widget alone leaves the host unchanged.
 
-To migrate preferences, copy Glass.ini, Glass.ini.gpu and Glass.ini.mode if present into the new portable folder before starting it. Re-enable startup if desired. These files may contain monitor names and GPU identifiers. Redact them before sharing a report.
+To migrate preferences, copy Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language if present into the new portable folder before starting it. Re-enable startup if desired. These files may contain monitor names and GPU identifiers. Redact them before sharing a report.
 
 To uninstall, follow the removal step above if you installed the host. Delete the portable folder only after saving any settings you want to keep. The installer leaves personal settings and drivers in place.

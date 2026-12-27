@@ -9,15 +9,7 @@ namespace GlassMonitor
     internal partial class Glass : Window
     {
         // Portable mode is explicit. Never probe a different installation or its startup value.
-        static string SettingsDirectory()
-        {
-            string app = AppDomain.CurrentDomain.BaseDirectory;
-            if (File.Exists(Path.Combine(app, "portable.flag")))
-                return app;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GlassMonitor");
-        }
-
-        readonly string pref = Path.Combine(SettingsDirectory(), "Glass.ini");
+        readonly string pref = Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini");
         const string runValue = "GlassMonitor.Basic";
         static double Coordinate(string s)
         {

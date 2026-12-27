@@ -11,7 +11,7 @@ $files = Get-ChildItem $src -File -Filter '*.cs'
 if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Process\.Start') {
     throw 'Unexpected hardware or helper dependency in the basic build.'
 }
-& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuAccess.cs" "$src\GpuSelection.cs"
+& "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuAccess.cs" "$src\GpuSelection.cs" "$src\..\Shared\UiLanguage.cs"
 if ($LASTEXITCODE) { throw 'Sensor tests build failed' }
 & "$folder\ReadingsTest.exe"
 if ($LASTEXITCODE) { throw 'Sensor tests failed' }

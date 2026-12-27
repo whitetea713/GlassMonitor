@@ -22,7 +22,7 @@ namespace GlassMonitor
 
         static string CardStatus(Frame f)
         {
-            return f.asleep ? "休眠" : f.power == 1 ? "运行" : "状态未知";
+            return f.asleep ? UiLanguage.Sleeping : f.power == 1 ? UiLanguage.Text("运行", "Active") : UiLanguage.Text("状态未知", "Unknown");
         }
 
         // ContextMenu items can activate on right-button release. Filter before
@@ -61,7 +61,7 @@ namespace GlassMonitor
                         // A LUID-only identity can be reassigned after a restart.
                         WriteSetting(DeviceFile, id.IndexOf("_luid_", StringComparison.OrdinalIgnoreCase) < 0 ? id : "");
                     }
-                    catch (Exception e) { MessageBox.Show(e.Message); return; }
+                    catch (Exception e) { LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法保存显卡选择。", "Could not save the GPU selection."), e)); return; }
                     chosen = id;
                     skipPoll = false;
                     SelectCard(true);
@@ -88,7 +88,7 @@ namespace GlassMonitor
             {
                 item.IsSubmenuOpen = false;
                 item.Items.Clear();
-                AddChoice(item, "", "自动选择", true);
+                AddChoice(item, "", UiLanguage.Text("自动选择", "Automatic"), true);
                 if (available) item.Items.Add(new Separator());
                 foreach (var frame in devices) AddChoice(item, frame.card.Id, CardName(devices, frame), false);
                 deviceKey = list;
@@ -109,9 +109,9 @@ namespace GlassMonitor
                 ((TextBlock)lines.Children[1]).Text = frame.Mode + " · " + CardStatus(frame);
             }
             var header = new StackPanel();
-            string mode = missing ? "临时自动" : chosen.Length == 0 || current == null ? "自动" : current.Mode;
+            string mode = missing ? UiLanguage.Text("临时自动", "Fallback") : chosen.Length == 0 || current == null ? UiLanguage.Text("自动", "Auto") : current.Mode;
             header.Children.Add(new TextBlock { Text = "GPU  " + mode + (current == null ? "" : " · " + CardStatus(current)), FontSize = 11.4 });
-            header.Children.Add(new TextBlock { Text = current == null ? "设备已断开" : CardName(devices, current),
+            header.Children.Add(new TextBlock { Text = current == null ? UiLanguage.Text("设备已断开", "Device disconnected") : CardName(devices, current),
                 FontSize = 9.6, Foreground = B(label), TextTrimming = TextTrimming.CharacterEllipsis });
             item.Header = header;
         }
@@ -163,7 +163,7 @@ namespace GlassMonitor
         <Popup x:Name=""PART_Popup"" Grid.ColumnSpan=""3"" Placement=""Right"" HorizontalOffset=""-4""
                PlacementTarget=""{Binding ElementName=tile}"" IsOpen=""{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}""
                AllowsTransparency=""True"" PopupAnimation=""None"" Focusable=""False"">
-         <Border CornerRadius=""14"" BorderThickness=""0.8"" BorderBrush=""#46DFEBFA"" MinWidth=""188"" MaxWidth=""340""
+         <Border CornerRadius=""14"" BorderThickness=""0.8"" BorderBrush=""#46DFEBFA"" MinWidth=""{DynamicResource SubmenuWidth}"" MaxWidth=""340""
                  Padding=""5"" TextElement.Foreground=""#F1F5FB"" SnapsToDevicePixels=""True"">
           <Border.Background>
            <LinearGradientBrush StartPoint=""0,0"" EndPoint="".5,1""><GradientStop Color=""#F5334456""/><GradientStop Offset=""1"" Color=""#FA18212F""/></LinearGradientBrush>
@@ -176,6 +176,7 @@ namespace GlassMonitor
        </Grid>
       </Border>
       <ControlTemplate.Triggers>
+       <Trigger Property=""Tag"" Value=""language""><Setter TargetName=""chevron"" Property=""Visibility"" Value=""Visible""/></Trigger>
        <Trigger Property=""Tag"" Value=""device""><Setter TargetName=""chevron"" Property=""Visibility"" Value=""Visible""/><Setter TargetName=""tile"" Property=""Height"" Value=""39""/></Trigger>
        <Trigger Property=""Tag"" Value=""adapter""><Setter TargetName=""caption"" Property=""Grid.ColumnSpan"" Value=""2""/><Setter TargetName=""tile"" Property=""Height"" Value=""41""/></Trigger>
        <Trigger Property=""Tag"" Value=""automatic""><Setter Property=""Foreground"" Value=""#A6DFFF""/></Trigger>
@@ -204,14 +205,15 @@ namespace GlassMonitor
    </Setter>
   </Style>
  </ContextMenu.Resources>
- <MenuItem Header=""锁定位置"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
- <MenuItem Header=""移回右上角""/>
+ <MenuItem IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Tag=""home""/>
  <Separator/>
- <MenuItem Header=""登录后自动启动"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <MenuItem Header=""GPU"" Tag=""device"" StaysOpenOnClick=""True""/>
- <MenuItem Header=""增强采集"" Tag=""mode"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Tag=""mode"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Tag=""language"" StaysOpenOnClick=""True""/>
  <Separator/>
- <MenuItem Header=""退出小组件"" Tag=""quit""/>
+ <MenuItem Tag=""quit""/>
 </ContextMenu>";
         XY menuPoint, restPoint;
         Bounds menuArea;
@@ -288,14 +290,66 @@ namespace GlassMonitor
             return Geometry.Parse("M5,8 H13 Q15,8 15,10 V14 Q15,16 13,16 H5 Q3,16 3,14 V10 Q3,8 5,8 M9,11 V13 " + (closed ? "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5 V8" : "M5.5,8 V5.5 A3.5,3.5 0 0 1 12.5,5.5"));
         }
 
-        TextBlock modeStatus;
+        TextBlock modeTitle, modeStatus;
+
+        void AddLanguage(string preference)
+        {
+            var choice = new MenuItem { CommandParameter = preference, StaysOpenOnClick = true };
+            BindMenuButtons(choice);
+            choice.Click += delegate
+            {
+                Option(6).IsSubmenuOpen = false;
+                if (preference == UiLanguage.Preference) return;
+                try { WriteSetting(pref + UiLanguage.Suffix, preference); }
+                catch (Exception e)
+                {
+                    LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法保存语言设置。", "Could not save the language preference."), e));
+                    return;
+                }
+
+                UiLanguage.Select(preference);
+                RefreshLanguage();
+                if (controls.IsOpen)
+                {
+                    controls.UpdateLayout();
+                    Dispatcher.BeginInvoke(new Action(ShowMenuGlass), DispatcherPriority.Loaded);
+                }
+            };
+            Option(6).Items.Add(choice);
+        }
+
+        void RefreshLanguage()
+        {
+            controls.Width = UiLanguage.IsChinese ? 206 : 258;
+            controls.Resources["SubmenuWidth"] = controls.Width - 18;
+            Option(0).Header = UiLanguage.Text("锁定位置", "Lock Position");
+            Option(1).Header = UiLanguage.Text("移回右上角", "Reset Position");
+            Option(3).Header = UiLanguage.Text("登录后自动启动", "Launch at Login");
+            modeTitle.Text = UiLanguage.Sensors;
+            Option(6).Header = UiLanguage.Text("语言", "Language");
+            Option(8).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
+            var check = Geometry.Parse("M3,9 L7,13 L15,5");
+            foreach (MenuItem choice in Option(6).Items)
+            {
+                string key = (string)choice.CommandParameter;
+                choice.Header = key == UiLanguage.SystemDefault ? UiLanguage.Text("跟随系统", "System Default") :
+                    key == UiLanguage.Chinese ? "简体中文" : "English";
+                choice.Icon = key == UiLanguage.Preference ? check : null;
+            }
+            headerKey = deviceKey = null;
+            GpuHeader();
+            UpdateMode();
+            BarText();
+            InvalidateVisual();
+        }
+
         void UpdateMode()
         {
             var item = Option(5);
             item.IsChecked = enhanced != null;
-            modeStatus.Text = enhanced == null ? "基础模式" :
-                link == LinkState.Ready ? "增强模式" :
-                link == LinkState.Initializing || link == LinkState.Offline ? "等待连接" : "增强数据不可用";
+            modeStatus.Text = enhanced == null ? UiLanguage.Text("基础模式", "Basic mode") :
+                link == LinkState.Ready ? UiLanguage.Text("增强模式", "Enhanced mode") :
+                link == LinkState.Initializing || link == LinkState.Offline ? UiLanguage.Text("等待连接", "Connecting…") : UiLanguage.Text("增强数据不可用", "Sensor data unavailable");
         }
 
         void BuildMenu()
@@ -310,11 +364,12 @@ namespace GlassMonitor
             controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
             Option(1).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
             Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
-            Option(7).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(8).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
             Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
             Option(5).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
             var mode = new StackPanel();
-            mode.Children.Add(new TextBlock { Text = "增强采集", FontSize = 11.4 });
+            modeTitle = new TextBlock { FontSize = 11.4 };
+            mode.Children.Add(modeTitle);
             modeStatus = new TextBlock { FontSize = 9.6, Foreground = B(label) };
             mode.Children.Add(modeStatus);
             Option(5).Header = mode;
@@ -323,7 +378,11 @@ namespace GlassMonitor
                 SetEnhanced(Option(5).IsChecked);
                 UpdateMode();
             };
-            UpdateMode();
+            Option(6).Icon = Geometry.Parse("M1.8,9 A7.2,7.2 0 1 0 16.2,9 A7.2,7.2 0 1 0 1.8,9 M1.8,9 H16.2 M9,1.8 C4,5 4,13 9,16.2 C14,13 14,5 9,1.8");
+            AddLanguage(UiLanguage.SystemDefault);
+            AddLanguage(UiLanguage.Chinese);
+            AddLanguage(UiLanguage.English);
+            RefreshLanguage();
             Option(0).Click += delegate
             {
                 bool before = locked;
@@ -355,12 +414,12 @@ namespace GlassMonitor
                 }
                 catch (Exception e)
                 {
-                    MessageBox.Show(e.Message);
+                    LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法更改登录启动设置。", "Could not change the launch-at-login setting."), e));
                 }
 
                 Option(3).IsChecked = AutoRun();
             };
-            Option(7).Click += delegate
+            Option(8).Click += delegate
             {
                 controls.IsOpen = false;
                 Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
@@ -371,12 +430,13 @@ namespace GlassMonitor
                 {
                     e.Handled = true;
                     if (Option(4).IsSubmenuOpen) Option(4).IsSubmenuOpen = false;
+                    else if (Option(6).IsSubmenuOpen) Option(6).IsSubmenuOpen = false;
                     else Dismiss();
                 }
             };
             controls.AddHandler(System.Windows.Input.Mouse.PreviewMouseDownOutsideCapturedElementEvent, new System.Windows.Input.MouseButtonEventHandler(delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
             {
-                var parent = Option(4);
+                var parent = Option(6).IsSubmenuOpen ? Option(6) : Option(4);
                 if (parent.IsSubmenuOpen)
                 {
                     var popup = parent.Template.FindName("PART_Popup", parent) as System.Windows.Controls.Primitives.Popup;
@@ -549,7 +609,7 @@ namespace GlassMonitor
             catch (Exception error)
             {
                 FinishMenu();
-                MessageBox.Show(error.Message, "Glass Monitor");
+                LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法打开菜单。", "Could not open the menu."), error));
             }
         }
     }

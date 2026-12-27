@@ -1,5 +1,13 @@
 ﻿# 更新日志
 
+## 0.3.3 · Windows x64
+
+- 右键菜单新增「语言」，支持跟随系统、简体中文和 English。默认采用 Windows 显示语言，未支持的语言回退英文。
+- 菜单、显卡状态、核心提示、安装与移除提示、错误信息支持双语。切换后立即刷新，安装器下次启动时读取同目录的偏好。
+- 新增独立的 Glass.ini.language 文件。现有配置、采集协议和指标保持不变，已安装的 0.3.2 采集器可继续使用。
+
+English and Simplified Chinese are available in the widget, tooltips, installer and errors. Choose **Language** to switch immediately. System Default falls back to English. No sensor host upgrade is required for users of 0.3.2.
+
 ## 0.3.2 · Windows x64
 
 - 收紧共享内存与同步对象权限，校验按需任务设置。发行包采集器仅接受托管启动，开发版保留探测与模拟功能。

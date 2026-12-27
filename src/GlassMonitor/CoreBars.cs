@@ -146,8 +146,8 @@ namespace GlassMonitor
             if (targetBar == null)
                 return;
             var b = targetBar;
-            tipLine.Text = "物理核心 " + b.Id(b.core) + "    ·    逻辑处理器 " + b.Id(b.lp);
-            tipDetail.Text = b.kind + "     " + (double.IsNaN(b.load) ? "采样中" : b.load.ToString("0.0") + "%");
+            tipLine.Text = UiLanguage.Text("物理核心 ", "Physical core ") + b.Id(b.core) + UiLanguage.Text("    ·    逻辑处理器 ", "    ·    Logical processor ") + b.Id(b.lp);
+            tipDetail.Text = b.Kind + "     " + (double.IsNaN(b.load) ? UiLanguage.Text("采样中", "Sampling…") : b.load.ToString("0.0") + "%");
         }
 
         void LocateBar(Point p)

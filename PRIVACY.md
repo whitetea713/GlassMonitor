@@ -4,7 +4,7 @@ Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。�
 
 ## 保存位置与清理
 
-- 便携包在程序目录保存设置。无 portable.flag 时使用 %LocalAppData%\GlassMonitor。Glass.ini 记录位置、锁定、显示设备名称与相对坐标，Glass.ini.gpu 可能含设备实例标识，Glass.ini.mode 保存模式。退出卡片后可删除这些文件以重置设置。曲线与实时读数不写入设置文件。
+- 便携包在程序目录保存设置。无 portable.flag 时使用 %LocalAppData%\GlassMonitor。Glass.ini 记录位置、锁定、显示设备名称与相对坐标，Glass.ini.gpu 可能含设备实例标识，Glass.ini.mode 保存模式，Glass.ini.language 保存语言选择（system、zh-Hans 或 en）。退出卡片后可删除这些文件以重置设置。曲线与实时读数不写入设置文件。
 - 登录启动由用户选择，当前用户注册表 Software\Microsoft\Windows\CurrentVersion\Run 下的 GlassMonitor.Basic 保存程序路径及可选参数。可在菜单关闭。
 - 增强组件的安装路径与任务名包含 Windows 用户 SID。共享内存与事件按账户和登录会话区分，供本机进程短时交换读数、存活信号与 GPU 选择。同账户进程可能读取或干扰这些信息。关闭增强采集后停止续期。退出卡片并运行原安装器可移除组件及专属任务，设置、登录启动选项及驱动保留。
 - 开发探测可输出硬件型号和传感器路径，测试可能生成采样文件。分享故障报告前请遮盖用户名、路径、设备标识、SID 和截图中的个人内容。请勿上传整个运行目录、原始转储或任务 XML。

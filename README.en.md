@@ -4,35 +4,36 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[Download v0.3.2](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.2) · [First run](docs/Getting-started.en.md) · [Changelog (中文)](CHANGELOG.md)
+[Download v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3) · [First run](docs/Getting-started.en.md) · [Changelog (中文)](CHANGELOG.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
 | ![Monochrome widget with CPU and GPU graphs and memory rings](docs/images/idle.png) | ![Color view with temperatures, power, voltage and fan speeds](docs/images/hover.png) |
 
-*Captured in enhanced mode on Windows 11. Available readings depend on your hardware. The menus and installer currently use Simplified Chinese.*
+*Captured in enhanced mode on Windows 11. Available readings depend on your hardware. The widget and installer support English and Simplified Chinese.*
 
 ## Get started
 
-Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.2/GlassMonitor-0.3.2-win-x64-Basic.zip). [Verify its SHA-256](docs/Getting-started.en.md), extract the entire archive into a permanent folder you can write to, then run **GlassMonitor.exe**. The widget appears at the top right of your primary display. Basic mode needs no installation or elevation.
+Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Basic.zip). [Verify its SHA-256](docs/Getting-started.en.md), extract the entire archive into a permanent folder you can write to, then run **GlassMonitor.exe**. The widget appears at the top right of your primary display. Basic mode needs no installation or elevation.
 
 | What you want to see | Package |
 | --- | --- |
 | CPU and GPU activity, history, per-thread load, RAM and GPU memory. Some NVIDIA desktops also report GPU temperature, power and fan speed | **Basic** |
-| Additional CPU temperature, power, voltage and motherboard fan readings where supported | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.2/GlassMonitor-0.3.2-win-x64-Enhanced.zip) includes the same widget and an optional installer |
+| Additional CPU temperature, power, voltage and motherboard fan readings where supported | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Enhanced.zip) includes the same widget and an optional installer |
 
 **Choose one archive.** Enhanced setup requires elevation under your own account and creates an on-demand task. It installs no driver. Some values may be unavailable without compatible hardware or drivers. This release is unsigned. Download it from this repository.
 
 ## Desktop controls
 
-![Chinese context menu with automatic GPU selection and two graphics adapters](docs/images/menu.png)
+![English context menu with automatic GPU selection and two graphics adapters](docs/images/menu.en.png)
 
 - **Drag** to move the widget. Right-click it to open the menu, then left-click an item. Lock its position, return it to the top right or enable startup at sign-in.
 - **Hover over a bar** to see the logical processor, physical core and usage. Core types appear only when Windows provides enough topology information.
-- **GPU → 自动选择** selects an adapter based on activity and power state. You can also select a device manually. Laptops use passive monitoring, so sleeping GPUs may have no readings.
-- **退出小组件** quits the widget. Run GlassMonitor.exe again to reopen it. Turn off startup at sign-in before moving the folder.
+- **GPU → Automatic** selects an adapter based on activity and power state. You can also select a device manually. Laptops use passive monitoring, so sleeping GPUs may have no readings.
+- **Language** switches between System Default, 简体中文 and English immediately. The default follows the Windows display language, falling back to English for unsupported languages.
+- **Quit Glass Monitor** quits the widget. Run GlassMonitor.exe again to reopen it. Turn off startup at sign-in before moving the folder.
 
-See the [English setup and removal guide](docs/Getting-started.en.md) for a menu translation, upgrade instructions and troubleshooting. Testing has focused on Windows 11 x64 with Intel and NVIDIA hardware. Other configurations have less coverage.
+See the [English setup and removal guide](docs/Getting-started.en.md) for language settings, upgrade instructions and troubleshooting. Testing has focused on Windows 11 x64 with Intel and NVIDIA hardware. Other configurations have less coverage.
 
 ## Build and privacy
 
