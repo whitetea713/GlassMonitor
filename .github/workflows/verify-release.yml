@@ -34,15 +34,15 @@ jobs:
           $id = $user.User.Value
           $taskName = "GlassMonitor.SensorHost.v1.$id"
           $dir = Join-Path $env:ProgramFiles $taskName
-          $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          $runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
           function Assert-Clean {
             if ((Test-Path $dir) -or (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) -or
                 (Get-Process GlassMonitor,SensorHost -ErrorAction SilentlyContinue) -or
-                (Get-ItemPropertyValue $runKey 'GlassMonitor.Basic' -ErrorAction SilentlyContinue) -or
+                ([Microsoft.Win32.Registry]::GetValue($runKey, 'GlassMonitor.Basic', $null)) -or
                 (Test-Path "$env:LOCALAPPDATA\GlassMonitor")) { throw 'Unexpected installation or residue' }
           }
-          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,BuildNumber
-          if (Get-Service -Name 'PawnIO*' -ErrorAction SilentlyContinue) { throw 'Unexpected driver' }
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption,BuildNumber | Format-List
+          if (Get-CimInstance Win32_SystemDriver -Filter "Name LIKE 'PawnIO%'") { throw 'Unexpected driver' }
           Assert-Clean
           Write-Host 'PASS initial state and published package hashes'
           Add-Type @'
@@ -108,13 +108,14 @@ jobs:
                 (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.3.2' -or
                 @(Get-ChildItem $dir -File).Count -ne 14) { throw 'Deployment mismatch' }
             Write-Host 'PASS protected payload and on-demand task installed'
+            Write-Host "Session $([Diagnostics.Process]::GetCurrentProcess().SessionId)"
             Test-Card Enhanced
           } finally {
             for ($i=0;$i -lt 35 -and (Get-ScheduledTask -TaskName $taskName).State -eq 'Running';$i++) { Start-Sleep 1 }
             Invoke-Setup '--remove'
           }
           Assert-Clean
-          if (Get-Service -Name 'PawnIO*' -ErrorAction SilentlyContinue) { throw 'Unexpected driver' }
+          if (Get-CimInstance Win32_SystemDriver -Filter "Name LIKE 'PawnIO%'") { throw 'Unexpected driver' }
           if (!(Test-Path 'Enhanced\Glass.ini')) { $errors.Add('Missing portable settings after removal') }
           Write-Host 'PASS removal, no host, task, process, driver or startup entry'
           if ($errors.Count) { throw ($errors -join ', ') }
