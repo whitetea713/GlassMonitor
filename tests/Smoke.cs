@@ -231,10 +231,20 @@ class Smoke
                 result = 0;
             }
             catch (Exception error) { Console.Error.WriteLine(error); }
-            finally { if (!timer.IsEnabled) { window.Close(); app.Shutdown(); } }
+            finally
+            {
+                // Let the popup finish its asynchronous close before shutting down WPF.
+                if (!timer.IsEnabled)
+                {
+                    var finish = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                    finish.Tick += delegate { finish.Stop(); app.Shutdown(); };
+                    finish.Start();
+                }
+            }
         };
         timer.Start();
         app.Run(window);
+        Console.WriteLine("WPF dispatcher stopped");
         return result;
     }
 }

@@ -15,6 +15,7 @@ try {
     function Publish-Bundle([string]$edition) {
         $dir = "$stage\$edition"
         Copy-Item -LiteralPath $app -Destination $dir
+        Copy-Item LICENSE,PRIVACY.md -Destination $dir
         New-Item -ItemType File -Path "$dir\portable.flag" | Out-Null
         Copy-Item -LiteralPath "packaging\$edition.md" -Destination "$dir\README.md"
         [IO.Compression.ZipFile]::CreateFromDirectory($dir, "$out\$prefix-$edition.zip")
@@ -27,10 +28,10 @@ try {
         New-Item -ItemType Directory -Path $licenses | Out-Null
         New-Item -ItemType File -Path "$bundle\enhanced.flag" | Out-Null
         (Get-Content THIRD-PARTY-NOTICES.md -Raw -Encoding utf8).Replace('src/SensorHost/dependencies.json','licenses/dependencies.json') | Set-Content "$bundle\THIRD-PARTY-NOTICES.md" -Encoding utf8
-        Copy-Item packaging\MPL-2.0.txt $licenses
+        Copy-Item packaging\third-party\* $licenses -Recurse
         Copy-Item src\SensorHost\dependencies.json $licenses
         # No console window when the task starts. Keep the developer CLI build separate.
-        & "$fx\MSBuild.exe" src\SensorHost\SensorHost.csproj /nologo /v:minimal /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:OutputType=WinExe "/p:OutputPath=$stage\host"
+        & "$fx\MSBuild.exe" src\SensorHost\SensorHost.csproj /nologo /v:minimal /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:OutputType=WinExe /p:DefineConstants=MANAGED_ONLY "/p:OutputPath=$stage\host"
         if ($LASTEXITCODE) { throw 'Managed host build failed' }
         $payload = @('SensorHost.exe')
         foreach ($pkg in (Get-Content src\SensorHost\dependencies.json -Raw | ConvertFrom-Json)) {

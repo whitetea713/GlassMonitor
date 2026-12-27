@@ -1,15 +1,21 @@
-﻿# Glass Monitor · 0.3.1 · Windows x64
+﻿# Glass Monitor · 0.3.2 · Windows x64
 
 Windows x64 常驻桌面监控卡片，WPF，.NET Framework 4.8。使用 Windows 系统计数器，按需读取显卡驱动自带的 NVML。基础版 NuGet 依赖为 0，构建和运行无需联网、管理员权限、额外的硬件访问驱动或计划任务。
 
+项目自有源码采用 [MPL-2.0](LICENSE)。第三方文件保留各自的许可与署名。
+
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+[隐私说明](PRIVACY.md) · [安全边界与问题反馈](SECURITY.md) · [第三方许可](THIRD-PARTY-NOTICES.md)
+
 ## 快速开始
 
-从[私有发行页](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.1)下载一个 ZIP，在固定的可写目录解压。两个包使用相同的卡片，一次只运行一份。右键卡片打开菜单，左键选择菜单项。可以锁定位置、回到右上角、管理登录启动、选择显卡和切换采集模式。
+从[私有发行页](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.2)下载一个 ZIP，在固定的可写目录解压。两个包使用相同的卡片，一次只运行一份。右键卡片打开菜单，左键选择菜单项。可以锁定位置、回到右上角、管理登录启动、选择显卡和切换采集模式。
 
 | 包 | 使用方式 |
 | --- | --- |
 | Basic | 直接打开 GlassMonitor.exe。适合无需安装组件的场景。 |
-| Enhanced | 另含 EnhancedSetup.exe 和许可证。首次启用前退出卡片，运行安装工具并确认授权，再以普通权限打开卡片。 |
+| Enhanced | 另含 EnhancedSetup.exe 和第三方声明。首次启用前退出卡片，运行安装工具并确认授权，再以普通权限打开卡片。 |
 
 [使用与卸载](docs/Deployment.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md) · [第三方许可](THIRD-PARTY-NOTICES.md)
 
@@ -88,4 +94,4 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
 双卡机器可用 tests\Smoke.ps1 -CycleGpu 在独立便携测试目录中循环切换每张显卡，再返回自动模式。该选项会延长测试时间，每次切换后等待 4 秒。
 
-正式发行前还需在从未安装任何传感器组件的干净 Windows 电脑上运行一次，确认无 UAC、无新增后台任务、数据随负载变化、退出无残留。0.3.1 为未签名的私有发行版。
+正式发行前还需在从未安装任何传感器组件的干净 Windows 电脑上运行一次，确认无 UAC、无新增后台任务、数据随负载变化、退出无残留。0.3.2 为未签名的私有发行版。

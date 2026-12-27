@@ -36,6 +36,9 @@ namespace GlassMonitor
             if ((string)definition.RegistrationInfo.Description != Name ||
                 (int)definition.Actions.Count != 1 || (int)definition.Triggers.Count != 0 ||
                 (int)definition.Principal.LogonType != 3 || (int)definition.Principal.RunLevel != 1) return false;
+            if (!(bool)definition.Settings.AllowDemandStart || (bool)definition.Settings.WakeToRun ||
+                (bool)definition.Settings.StartWhenAvailable || (int)definition.Settings.MultipleInstances != 2)
+                return false;
             string account = definition.Principal.UserId;
             if (account != Sid && new NTAccount(account).Translate(typeof(SecurityIdentifier)).Value != Sid) return false;
             dynamic action = definition.Actions[1];

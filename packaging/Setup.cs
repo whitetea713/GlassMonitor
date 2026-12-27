@@ -7,9 +7,9 @@ using System.Windows.Forms;
 using Host = GlassMonitor.HostInstallation;
 
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.3.1.0")]
-[assembly: AssemblyFileVersion("0.3.1.0")]
-[assembly: AssemblyInformationalVersion("0.3.1")]
+[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyFileVersion("0.3.2.0")]
+[assembly: AssemblyInformationalVersion("0.3.2")]
 
 namespace GlassMonitor
 {

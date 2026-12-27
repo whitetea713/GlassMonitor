@@ -2,9 +2,9 @@
 using System.Reflection;
 
 [assembly: AssemblyTitle("Glass Monitor SensorHost")]
-[assembly: AssemblyVersion("0.3.1.0")]
-[assembly: AssemblyFileVersion("0.3.1.0")]
-[assembly: AssemblyInformationalVersion("0.3.1")]
+[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyFileVersion("0.3.2.0")]
+[assembly: AssemblyInformationalVersion("0.3.2")]
 
 namespace GlassMonitor
 {
@@ -24,6 +24,10 @@ namespace GlassMonitor
                 }
                 catch (Exception) { return 1; }
             }
+#if MANAGED_ONLY
+            // Release payload accepts only the scheduled task entry point.
+            return 2;
+#else
             if (args.Length == 1 && (args[0] == "--cpu" || args[0] == "--probe"))
             {
                 try { return CpuProvider.Run(args[0] == "--probe"); }
@@ -62,6 +66,7 @@ namespace GlassMonitor
                 Console.Error.WriteLine(e.Message);
                 return 1;
             }
+#endif
         }
     }
 }

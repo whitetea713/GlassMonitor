@@ -59,6 +59,13 @@ class ProtocolTest
                 if (!line.Wait(5000)) throw new Exception("Host startup timed out");
                 if (line.Result != "READY") throw new Exception("Host failed: " + child.StandardError.ReadToEnd());
                 DateTime now = DateTime.UtcNow;
+                bool denied = false;
+                try
+                {
+                    using (MemoryMappedFile.OpenExisting(new SensorChannel(id).Name, MemoryMappedFileRights.Write)) { }
+                }
+                catch (UnauthorizedAccessException) { denied = true; }
+                Check(denied, "client cannot open mapping for write");
                 var snapshot = reader.Collect(now);
                 Check(snapshot.State == LinkState.Ready && snapshot.Entries.Length == 3, "read cross-process frame: " + snapshot.State);
                 var fallback = new Reading(32, Unit.Celsius, Source.Windows, now);

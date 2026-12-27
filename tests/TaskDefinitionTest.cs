@@ -16,6 +16,20 @@ class TaskDefinitionTest
                 !(bool)definition.Settings.AllowDemandStart || (int)definition.Settings.MultipleInstances != 2)
                 throw new Exception("Definition mismatch");
             Console.WriteLine("PASS interactive, on-demand, no trigger, no wake, one instance");
+            definition.Settings.WakeToRun = true;
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected WakeToRun");
+            definition.Settings.WakeToRun = false;
+            definition.Settings.MultipleInstances = 0;
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected MultipleInstances");
+            definition.Settings.MultipleInstances = 2;
+            definition.Settings.AllowDemandStart = false;
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected AllowDemandStart");
+            definition.Settings.AllowDemandStart = true;
+            definition.Settings.StartWhenAvailable = true;
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected StartWhenAvailable");
+            definition.Settings.StartWhenAvailable = false;
+            if (!Host.MatchesDefinition(definition)) throw new Exception("Settings not restored");
+            Console.WriteLine("PASS changed scheduling settings rejected");
             definition.Actions[1].Arguments = "--other";
             if (Host.MatchesDefinition(definition)) throw new Exception("Untrusted arguments");
             definition.Actions[1].Arguments = Host.Arguments;

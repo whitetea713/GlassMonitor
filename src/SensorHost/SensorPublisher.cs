@@ -18,7 +18,7 @@ namespace GlassMonitor
             this.channel = channel;
             var mutexAcl = new MutexSecurity();
             mutexAcl.SetAccessRuleProtection(true, false);
-            mutexAcl.AddAccessRule(new MutexAccessRule(channel.Owner, MutexRights.FullControl, AccessControlType.Allow));
+            mutexAcl.AddAccessRule(new MutexAccessRule(channel.Owner, MutexRights.Synchronize | MutexRights.Modify, AccessControlType.Allow));
             bool created;
             gate = new Mutex(false, channel.Gate, out created, mutexAcl);
             try
@@ -27,7 +27,7 @@ namespace GlassMonitor
                 var acl = new MemoryMappedFileSecurity();
                 acl.SetAccessRuleProtection(true, false);
                 acl.AddAccessRule(new AccessRule<MemoryMappedFileRights>(channel.Owner,
-                    MemoryMappedFileRights.FullControl, AccessControlType.Allow));
+                    MemoryMappedFileRights.Read, AccessControlType.Allow));
                 map = MemoryMappedFile.CreateNew(channel.Name, SensorProtocol.Capacity,
                     MemoryMappedFileAccess.ReadWrite, MemoryMappedFileOptions.None, acl, HandleInheritability.None);
             }

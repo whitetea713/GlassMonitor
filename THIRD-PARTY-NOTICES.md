@@ -1,4 +1,4 @@
-﻿# Glass Monitor 0.3.1 · SensorHost 第三方组件
+﻿# Glass Monitor 0.3.2 · SensorHost 第三方组件
 
 仅增强采集进程依赖下列组件。基础版 GlassMonitor.exe 单独分发，无需这些包。本仓库不包含第三方二进制文件或 PawnIO 安装程序。
 
@@ -27,4 +27,12 @@
 - HidSharp © 2010–2025 James F. Bellinger，采用 [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)。包内 LICENSE.txt 包含版权声明与许可全文。
 - System.* 包采用 [MIT](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)，版权归 .NET Foundation 和相应贡献者所有。各包的许可证、版权与第三方声明以对应版本源码和包内文件为准。
 
-发布增强版二进制时一并提供本说明、各组件适用的许可全文、版权及第三方声明。增强 ZIP 的 licenses 目录随附 MPL-2.0、HidSharp 的 Apache-2.0 全文、.NET MIT 许可及包内第三方声明。BlackSharp.Core、DiskInfoToolkit、RAMSPDToolkit-NDD 的包署名为 Florian K.，LibreHardwareMonitorLib 署名为 LibreHardwareMonitor，System.* 包署名为 © Microsoft Corporation. All rights reserved. 本版本使用系统或显卡驱动提供的 NVML 和可选华硕服务，未再分发这些组件。
+发布增强版二进制时一并提供本说明、各组件适用的许可全文、版权及第三方声明。增强 ZIP 根目录的 LICENSE 提供 MPL-2.0，licenses 目录随附HidSharp 的 Apache-2.0 全文、.NET MIT 许可及包内第三方声明。BlackSharp.Core、DiskInfoToolkit、RAMSPDToolkit-NDD 的包署名为 Florian K.，LibreHardwareMonitorLib 署名为 LibreHardwareMonitor，System.* 包署名为 © Microsoft Corporation. All rights reserved. 本版本使用系统或显卡驱动提供的 NVML 和可选华硕服务，未再分发这些组件。
+
+## 嵌入模块
+
+LibreHardwareMonitorLib 0.9.6 内嵌 12 个 [PawnIO.Modules 0.2.2](https://github.com/namazso/PawnIO.Modules/tree/e12a858d952461ee2e919897cacbff7f905fe370) 模块，二进制与该版本上游发行附件逐一核对。它们与另行安装的驱动不同。模块按 LGPL-2.1-or-later 分发，头文件按各自声明（包括 0BSD）使用。保留各文件署名。Glass Monitor 自有代码的 MPL-2.0 不覆盖这些第三方材料。
+
+增强包 licenses/PawnIO.Modules（仓库 packaging/third-party/PawnIO.Modules）随附对应的未修改模块源码、include、COPYING、上游说明及构建工作流文本 ci.yml.txt。编译器见上游同一提交的 _pawn 目录。要替换模块，可在锁定版本 LibreHardwareMonitor 的 LibreHardwareMonitorLib/Resources/PawnIo 中替换对应资源并重新构建该库，再用自建库重新构建和打包项目。官方构建会校验上游包，定制构建需更新自己的依赖清单。驱动对模块签名的要求独立于源码许可。
+
+LHM-NOTICES.txt 保留硬件库上游完整第三方声明。附带上游声明不表示分发了上游图形界面或所有组件。
