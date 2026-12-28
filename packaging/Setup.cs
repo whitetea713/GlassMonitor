@@ -6,10 +6,11 @@ using System.Reflection;
 using System.Windows.Forms;
 using Host = GlassMonitor.HostInstallation;
 
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.3.3.0")]
-[assembly: AssemblyFileVersion("0.3.3.0")]
-[assembly: AssemblyInformationalVersion("0.3.3")]
+[assembly: AssemblyVersion("0.3.4.0")]
+[assembly: AssemblyFileVersion("0.3.4.0")]
+[assembly: AssemblyInformationalVersion("0.3.4")]
 
 namespace GlassMonitor
 {
@@ -59,7 +60,7 @@ namespace GlassMonitor
                         "Approve with the current account. Using a different administrator account is not supported.");
 
                 UiLanguage.Load(Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini"));
-                bool remove = Directory.Exists(Host.Folder);
+                bool remove = Deployment.HasInstallation();
                 if (!LocalizedDialog.Show(Prompt(remove), Title, true)) return 0;
                 var request = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,
                     (remove ? "--remove " : "--install ") + Host.Sid + " " +
@@ -69,6 +70,7 @@ namespace GlassMonitor
                 };
                 using (var child = Process.Start(request))
                 {
+                    if (child == null) throw new DeploymentError("无法启动安装工具。", "Could not start setup.");
                     child.WaitForExit();
                     if (child.ExitCode != 0) return child.ExitCode;
                 }

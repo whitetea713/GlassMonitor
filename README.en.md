@@ -4,7 +4,7 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[Download v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3) · [First run](docs/Getting-started.en.md) · [Changelog (中文)](CHANGELOG.md)
+[Download v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4) · [First run](docs/Getting-started.en.md) · [Changelog (中文)](CHANGELOG.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
@@ -14,12 +14,12 @@ A compact hardware monitor that lives on your Windows desktop. It stays monochro
 
 ## Get started
 
-Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Basic.zip). [Verify its SHA-256](docs/Getting-started.en.md), extract the entire archive into a permanent folder you can write to, then run **GlassMonitor.exe**. The widget appears at the top right of your primary display. Basic mode needs no installation or elevation.
+Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/GlassMonitor-0.3.4-win-x64-Basic.zip). [Verify its SHA-256](docs/Getting-started.en.md), extract the entire archive into a permanent folder you can write to, then run **GlassMonitor.exe**. The widget appears at the top right of your primary display. Basic mode needs no installation or elevation.
 
 | What you want to see | Package |
 | --- | --- |
 | CPU and GPU activity, history, per-thread load, RAM and GPU memory. Some NVIDIA desktops also report GPU temperature, power and fan speed | **Basic** |
-| Additional CPU temperature, power, voltage and motherboard fan readings where supported | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Enhanced.zip) includes the same widget and an optional installer |
+| Additional CPU temperature, power, voltage and motherboard fan readings where supported | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/GlassMonitor-0.3.4-win-x64-Enhanced.zip) includes the same widget and an optional installer |
 
 **Choose one archive.** Enhanced setup requires elevation under your own account and creates an on-demand task. It installs no driver. Some values may be unavailable without compatible hardware or drivers. This release is unsigned. Download it from this repository.
 

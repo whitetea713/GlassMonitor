@@ -19,6 +19,30 @@ class DeploymentAcceptance
         using (var recycle = EventWaitHandle.OpenExisting(Signal("Recycle")))
         using (var done = EventWaitHandle.OpenExisting(Signal("Done")))
         {
+            // Simulate interrupted cleanup only on this test's own newly created resources.
+            if (Deployment.HasInstallation()) return 12;
+            Deployment.Install();
+            try
+            {
+                dynamic root = Host.Scheduler().GetFolder("\\");
+                root.DeleteTask(Host.Name, 0);
+                if (!Deployment.HasInstallation()) return 13;
+                Deployment.Remove();
+                if (Deployment.HasInstallation()) return 14;
+                Deployment.Install();
+                foreach (string file in Directory.GetFiles(Host.Folder))
+                {
+                    string payload = "payload." + Path.GetFileName(file);
+                    if (Assembly.GetExecutingAssembly().GetManifestResourceInfo(payload) == null) return 15;
+                    File.Delete(file);
+                }
+                Directory.Delete(Host.Folder, false);
+                if (!Deployment.HasInstallation()) return 16;
+                Deployment.Remove();
+                if (Deployment.HasInstallation()) return 17;
+            }
+            finally { if (Deployment.HasInstallation()) Deployment.Remove(); }
+
             Deployment.Install();
             try
             {
@@ -84,7 +108,7 @@ class DeploymentAcceptance
                 try
                 {
                     while (!ready.WaitOne(250)) if (helper.HasExited) throw new Exception("Install failed " + helper.ExitCode);
-                    Console.WriteLine("PASS isolated install");
+                    Console.WriteLine("PASS directory-only, task-only recovery and isolated install");
                     try
                     {
                         using (File.Open(Host.Image, FileMode.Open, FileAccess.Write)) { }

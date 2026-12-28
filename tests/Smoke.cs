@@ -125,6 +125,25 @@ class Smoke
         var app = new Application();
         var assembly = Assembly.LoadFrom(Path.Combine(folder, "GlassMonitor.exe"));
         var type = assembly.GetType("GlassMonitor.Glass", true);
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Static;
+        var usable = type.GetNestedType("Passive", BindingFlags.NonPublic).GetMethod("Usable", hidden);
+        Func<int, double, bool> accepts = (status, n) => (bool)usable.Invoke(null, new object[]{status, n});
+        Check(accepts(0, 0) && accepts(1, 7) && !accepts(unchecked((int)0x800007D1), 0) &&
+            !accepts(unchecked((int)0xC0000BBA), 9) && !accepts(0, double.PositiveInfinity) &&
+            !accepts(0, double.NaN) && !accepts(1, -1), "GPU instance validity");
+        var all = type.GetNestedType("SystemCollector", BindingFlags.NonPublic).GetMethod("AllGroups", hidden);
+        var reading = assembly.GetType("GlassMonitor.Reading");
+        var values = Array.CreateInstance(reading, 96);
+        Func<uint, double> load = active => (double)all.Invoke(null, new object[]{values, active});
+        for (int i = 0; i < 96; i++)
+            values.SetValue(Activator.CreateInstance(reading, i < 64 ? 0.0 : 90.0,
+                Enum.Parse(assembly.GetType("GlassMonitor.Unit"), "Percent"),
+                Enum.Parse(assembly.GetType("GlassMonitor.Source"), "Pdh"), DateTime.UtcNow,
+                Enum.Parse(assembly.GetType("GlassMonitor.Status"), "Valid")), i);
+        Check(load(96) == 30 && double.IsNaN(load(97)), "Multi-group coverage");
+        values.SetValue(Activator.CreateInstance(reading), 95);
+        Check(double.IsNaN(load(96)), "Missing processor data");
+        Console.WriteLine("PASS PDH statuses and multi-group load");
         var window = (Window)Activator.CreateInstance(type);
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(7) };
         int result = 1;
@@ -282,6 +301,7 @@ class Smoke
         };
         timer.Start();
         app.Run(window);
+        Check((int)Field(window, "gpuState") == 2, "GPU shutdown ownership");
         Console.WriteLine("WPF dispatcher stopped");
         return result;
     }

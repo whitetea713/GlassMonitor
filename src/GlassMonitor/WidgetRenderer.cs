@@ -180,7 +180,7 @@ namespace GlassMonitor
 
             Pair(max > 0 ? F(100 * r, "0") : "—", "%", x, y + 3.8, r >= .995 ? 9.5 : 11.5, 8, ink, .5, .2);
             T(name, x + 29, y - 17, 10, label, true);
-            Pair(max > 0 ? F(used, "0.0") : "—", "GB", x + 28.5, y + 13, 15, 10, ink, 0, 2.5);
+            Pair(max > 0 ? F(used, "0.0") : "—", "GiB", x + 28.5, y + 13, 15, 10, ink, 0, 2.5);
         }
 
         // Keep the original empty-data layout when no trusted readings are present.
@@ -195,7 +195,7 @@ namespace GlassMonitor
         readonly System.Collections.Generic.List<Fan> fansShown = new System.Collections.Generic.List<Fan>();
         string Rpm(double n)
         {
-            return n >= 0 && n < 30000 ? Math.Round(n).ToString() : "—";
+            return n >= 0 && n < 30000 ? Math.Round(n).ToString(CultureInfo.InvariantCulture) : "—";
         }
 
         static readonly Geometry vane = Geometry.Parse("M -1.1,-1.85 C -4.2,-4.8 -1.8,-7.3 2.25,-6.7 C 4.5,-6.3 4.8,-4.3 3.4,-3.2 L 1.15,-1.85 Q 0,-2.3 -1.1,-1.85 Z");
@@ -226,12 +226,16 @@ namespace GlassMonitor
             if (settling < 6 || (layoutTicks < 4 && !(inMenu && rows != fanRows && vh == videoHeight)))
                 return;
             if (fanRows == rows && videoHeight == vh)
+            {
+                if (settling >= 12) placement = null;
                 return;
+            }
             fanRows = rows;
             videoHeight = vh;
             Height = 126 + videoHeight + (rows > 0 ? 32 + 20 * (rows - 1) : 0);
             Dispatcher.BeginInvoke(new Action(delegate
             {
+                if (placement != null && !dragging) RestoreScreen(settling >= 12);
                 KeepCard();
                 SyncLayer();
             }), DispatcherPriority.Loaded);

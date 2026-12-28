@@ -72,12 +72,21 @@ namespace GlassMonitor
             }
             finally
             {
-                if (File.Exists(tmp))
-                    File.Delete(tmp);
+                try { File.Delete(tmp); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
         }
 
         string[] placement;
+        bool SavePosition()
+        {
+            if (Save()) return true;
+            LocalizedDialog.Show(UiLanguage.Text("无法保存位置或锁定状态，请检查设置目录是否可写。",
+                "Could not save position or lock state. Check that the settings folder is writable."));
+            return false;
+        }
+
         bool Save()
         {
             try

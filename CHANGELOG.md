@@ -1,5 +1,13 @@
 ﻿# 更新日志
 
+## 0.3.4 · Windows x64
+
+- 修复动态高度下的位置恢复、GPU 无效状态误判和多处理器组总负载计算。容量单位统一为 GiB。
+- 收紧提权程序原生库搜索和任务校验，安装器支持验证及移除单独残留的目录或任务。
+- 改进退出清理、主板异常退避、共享内存读取时序及保存失败提示。保留现有布局、交互、设置格式和 v1 协议。
+
+This patch fixes position restoration, invalid GPU counter values and CPU totals across processor groups. It tightens native library lookup and task checks, adds recovery for interrupted setup and improves sensor retries and shutdown. Upgrade the optional host to receive its fixes.
+
 ## 0.3.3 · Windows x64
 
 - 右键菜单新增「语言」，支持跟随系统、简体中文和 English。默认采用 Windows 显示语言，未支持的语言回退英文。

@@ -4,7 +4,7 @@
 
 一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
 
-[下载 v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+[下载 v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
 
 | 常驻桌面 | 鼠标悬停 |
 | :---: | :---: |
@@ -14,12 +14,12 @@
 
 ## 第一次使用
 
-建议先下载 [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Basic.zip)。[核对 SHA-256](docs/Getting-started.md)，将整个 ZIP 解压到固定、可写的个人目录，双击 **GlassMonitor.exe**。卡片默认出现在主屏右上角，无需安装或管理员权限。
+建议先下载 [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/GlassMonitor-0.3.4-win-x64-Basic.zip)。[核对 SHA-256](docs/Getting-started.md)，将整个 ZIP 解压到固定、可写的个人目录，双击 **GlassMonitor.exe**。卡片默认出现在主屏右上角，无需安装或管理员权限。
 
 | 你想看到什么 | 选择哪个包 |
 | --- | --- |
 | CPU 与 GPU 负载、历史曲线、核心分布、RAM 和显存。部分 NVIDIA 台式机还能直接显示温度、功耗与转速 | **Basic**，直接运行 |
-| 还想读取 CPU 温度、功耗、核心电压、主板风扇等硬件传感器 | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/GlassMonitor-0.3.3-win-x64-Enhanced.zip)，内含相同卡片及可选安装工具 |
+| 还想读取 CPU 温度、功耗、核心电压、主板风扇等硬件传感器 | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/GlassMonitor-0.3.4-win-x64-Enhanced.zip)，内含相同卡片及可选安装工具 |
 
 **两个包只选一个。** 增强组件需同一账户确认 UAC，创建按需任务。不会安装驱动。缺少传感器、权限或兼容驱动时，部分读数会留空。当前版本未签名，请从本仓库下载。
 

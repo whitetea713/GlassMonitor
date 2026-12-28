@@ -9,8 +9,8 @@ $lines = @(Get-Content "$release\SHA256SUMS.txt")
 if ($lines.Count -ne 2) { throw 'Expected two packages' }
 function Assert-ReleaseVersion([string]$path) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
-    if ($info.ProductVersion -ne '0.3.3' -or $info.FileVersion -ne '0.3.3.0' -or
-        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.3.0') {
+    if ($info.ProductVersion -ne '0.3.4' -or $info.FileVersion -ne '0.3.4.0' -or
+        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne '0.3.4.0') {
         throw "Unexpected release version in $path"
     }
 }
@@ -25,7 +25,7 @@ foreach ($edition in 'Basic','Enhanced') {
     foreach ($notice in 'LICENSE','PRIVACY.md') {
         if ((Get-FileHash "$app\$notice").Hash -ne (Get-FileHash "$PSScriptRoot\..\$notice").Hash) { throw "Bad $notice" }
     }
-    if (!(Select-String -SimpleMatch '/tree/v0.3.3' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
+    if (!(Select-String -SimpleMatch '/tree/v0.3.4' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
     if (!(Test-Path "$app\portable.flag") -or !(Test-Path "$app\GlassMonitor.exe")) { throw 'Missing portable app' }
     if (Get-ChildItem -Path $app -Recurse -File | Where-Object {
         $_.FullName -ne "$app\licenses\PawnIO.Modules\include\pawnio.inc" -and
@@ -51,6 +51,10 @@ foreach ($edition in 'Basic','Enhanced') {
         if (!$probe.WaitForExit(5000) -or $probe.ExitCode -ne 2) { throw 'Release host must reject simulation' }
         Write-Output 'PASS release host rejects developer CLI'
         $setup = [Reflection.Assembly]::LoadFile("$app\EnhancedSetup.exe")
+        foreach ($assembly in @($setup, [Reflection.Assembly]::LoadFile("$stage\host\SensorHost.exe"))) {
+            $policy = $assembly.GetCustomAttributesData() | Where-Object { $_.AttributeType.Name -eq 'DefaultDllImportSearchPathsAttribute' }
+            if ($policy.ConstructorArguments[0].Value -ne 2048) { throw 'Missing System32 import policy' }
+        }
         $files = @('SensorHost.exe') + @((Get-Content "$app\licenses\dependencies.json" -Raw | ConvertFrom-Json) |
             Where-Object asset | ForEach-Object { [IO.Path]::GetFileName($_.asset) })
         if ($setup.GetManifestResourceNames().Length -ne $files.Count) { throw 'Unexpected embedded payload' }

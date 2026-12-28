@@ -17,7 +17,79 @@ namespace GlassMonitor
     internal static class Deployment
     {
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        static extern bool CreateDirectoryW(string path, IntPtr attributes);
+        static extern bool CreateDirectoryW(string path, ref SecurityAttributes attributes);
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct SecurityAttributes
+        {
+            public int Length;
+            public IntPtr Descriptor;
+            public int Inherit;
+        }
+
+        static bool CreateProtectedFolder()
+        {
+            var security = new DirectorySecurity();
+            security.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)");
+            var descriptor = GCHandle.Alloc(security.GetSecurityDescriptorBinaryForm(), GCHandleType.Pinned);
+            try
+            {
+                var attributes = new SecurityAttributes {
+                    Length = Marshal.SizeOf(typeof(SecurityAttributes)), Descriptor = descriptor.AddrOfPinnedObject()
+                };
+                return CreateDirectoryW(Host.Folder, ref attributes);
+            }
+            finally { descriptor.Free(); }
+        }
+
+        static object FindTask(dynamic root)
+        {
+            try { return root.GetTask(Host.Name); }
+            catch (FileNotFoundException) { return null; }
+            catch (COMException e)
+            {
+                if (e.ErrorCode == unchecked((int)0x80070002)) return null;
+                throw;
+            }
+        }
+
+        internal static bool HasInstallation()
+        {
+            return Directory.Exists(Host.Folder) || FindTask(Host.Scheduler().GetFolder("\\")) != null;
+        }
+
+        static bool ProtectedTask(string sddl)
+        {
+            var acl = new RawSecurityDescriptor(sddl);
+            if (acl.Owner == null || !acl.Owner.IsWellKnown(WellKnownSidType.BuiltinAdministratorsSid) ||
+                acl.DiscretionaryAcl == null || (acl.ControlFlags & ControlFlags.DiscretionaryAclProtected) == 0)
+                return false;
+            foreach (GenericAce entry in acl.DiscretionaryAcl)
+            {
+                var ace = entry as CommonAce;
+                if (ace == null || ace.AceQualifier != AceQualifier.AccessAllowed) return false;
+                string sid = ace.SecurityIdentifier.Value;
+                if (sid == "S-1-5-18" || sid == "S-1-5-32-544") continue;
+                if (sid != Host.Sid || ((uint)ace.AccessMask & ~0xa01200a9u) != 0) return false;
+            }
+            return true;
+        }
+
+        static bool Protected(DirectoryInfo dir)
+        {
+            if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+            var security = dir.GetAccessControl();
+            var admin = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+            if (!security.AreAccessRulesProtected || !admin.Equals(security.GetOwner(typeof(SecurityIdentifier)))) return false;
+            foreach (FileSystemAccessRule rule in security.GetAccessRules(true, true, typeof(SecurityIdentifier)))
+            {
+                if (rule.AccessControlType != AccessControlType.Allow || admin.Equals(rule.IdentityReference) ||
+                    rule.IdentityReference.Value == "S-1-5-18") continue;
+                // Allow only read/execute, including the generic inherit-only ACE.
+                if (((uint)rule.FileSystemRights & ~0xa01200a9u) != 0) return false;
+            }
+            return true;
+        }
 
         static string[] Payload()
         {
@@ -79,14 +151,13 @@ namespace GlassMonitor
         {
             CheckUser();
             var payload = Payload();
-            if (!CreateDirectoryW(Host.Folder, IntPtr.Zero))
+            if (FindTask(Host.Scheduler().GetFolder("\\")) != null || !CreateProtectedFolder())
                 throw new DeploymentError("无法创建专用目录。已有目录不会被覆盖。", "Could not create the installation folder. Existing folders will not be overwritten.");
             var written = new List<string>();
             try
             {
-                var security = new DirectorySecurity();
-                security.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)");
-                Directory.SetAccessControl(Host.Folder, security);
+                if (!Protected(new DirectoryInfo(Host.Folder)))
+                    throw new DeploymentError("目录权限异常，安装已停止。", "Unexpected folder permissions. Installation stopped.");
                 foreach (string file in payload)
                 {
                     string path = Path.Combine(Host.Folder, file);
@@ -101,8 +172,9 @@ namespace GlassMonitor
             }
             catch
             {
-                foreach (string path in written) File.Delete(path);
-                Directory.Delete(Host.Folder, false);
+                foreach (string path in written)
+                    try { File.Delete(path); } catch (Exception e) { System.Diagnostics.Trace.WriteLine(e.Message); }
+                try { Directory.Delete(Host.Folder, false); } catch (Exception e) { System.Diagnostics.Trace.WriteLine(e.Message); }
                 throw;
             }
         }
@@ -112,11 +184,13 @@ namespace GlassMonitor
             CheckUser();
             var payload = Payload();
             var dir = new DirectoryInfo(Host.Folder);
-            if ((dir.Attributes & FileAttributes.ReparsePoint) != 0 ||
-                !dir.GetAccessControl().GetOwner(typeof(SecurityIdentifier)).Equals(
-                    new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null)))
+            bool present;
+            try { File.GetAttributes(dir.FullName); present = true; }
+            catch (DirectoryNotFoundException) { present = false; }
+            catch (FileNotFoundException) { present = false; }
+            if (present && !Protected(dir))
                 throw new DeploymentError("目录所有者或类型不符，已停止。", "The folder owner or type does not match. Removal has stopped.");
-            foreach (var item in dir.GetFileSystemInfos())
+            if (present) foreach (var item in dir.GetFileSystemInfos())
             {
                 if ((item.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
                     Array.IndexOf(payload, item.Name) < 0)
@@ -124,11 +198,16 @@ namespace GlassMonitor
                 using (File.Open(item.FullName, FileMode.Open, FileAccess.Read, FileShare.None)) { }
             }
             dynamic root = Host.Scheduler().GetFolder("\\");
-            dynamic task = root.GetTask(Host.Name);
-            if (!Host.MatchesDefinition(task.Definition)) throw new DeploymentError("任务定义不符，已停止。", "The task definition does not match. Setup has stopped.");
-            if ((int)task.State != 3 && (int)task.State != 1)
-                throw new DeploymentError("请退出增强版，稍后重试。", "Quit Glass Monitor and try again in a few seconds.");
-            root.DeleteTask(Host.Name, 0);
+            dynamic task = FindTask(root);
+            if (task != null)
+            {
+                if (!ProtectedTask((string)task.GetSecurityDescriptor(5)) || !Host.MatchesDefinition(task.Definition))
+                    throw new DeploymentError("任务定义不符，已停止。", "The task definition does not match. Setup has stopped.");
+                if ((int)task.State != 3 && (int)task.State != 1)
+                    throw new DeploymentError("请退出增强版，稍后重试。", "Quit Glass Monitor and try again in a few seconds.");
+                root.DeleteTask(Host.Name, 0);
+            }
+            if (!present) return;
             foreach (var file in payload) File.Delete(Path.Combine(Host.Folder, file));
             Directory.Delete(Host.Folder, false);
         }

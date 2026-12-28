@@ -80,6 +80,7 @@ namespace GlassMonitor
                 Tone();
                 if (!locked)
                 {
+                    placement = null;
                     dragging = true;
                     try
                     {
@@ -94,7 +95,7 @@ namespace GlassMonitor
                     }
 
                     KeepCard();
-                    Save();
+                    SavePosition();
                     RefreshDisplay();
                 }
 
@@ -143,12 +144,10 @@ namespace GlassMonitor
             {
                 timer.Stop();
                 if (enhanced != null) enhanced.Dispose();
-                if (!pending)
-                {
-                    passive.Close();
-                    nvml.Dispose();
-                }
+                CloseGpu();
                 system.Dispose();
+                ClearMenuGlass();
+                if (frost != null) frost.Dispose();
                 if (pane != IntPtr.Zero)
                 {
                     pane = IntPtr.Zero;
@@ -174,6 +173,7 @@ namespace GlassMonitor
             {
                 var now = DateTime.UtcNow;
                 frame = enhanced.Collect(now);
+                now = DateTime.UtcNow;
                 link = frame.State;
                 if (inMenu) UpdateMode();
                 cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");

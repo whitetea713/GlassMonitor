@@ -14,7 +14,10 @@ namespace GlassMonitor
         public SensorReader() : this(Guid.Empty) { }
         internal SensorReader(Guid testId, bool hardwareProbe = false) { channel = new SensorChannel(testId, hardwareProbe); }
 
-        public SensorSnapshot Collect(DateTime utc)
+        public SensorSnapshot Collect(DateTime utc) { return Read(utc); }
+        internal SensorSnapshot CollectLive() { return Read(null); }
+
+        SensorSnapshot Read(DateTime? utc)
         {
             try
             {
@@ -37,7 +40,7 @@ namespace GlassMonitor
                             var bytes = new byte[SensorProtocol.Capacity];
                             if (view.ReadArray(0, bytes, 0, bytes.Length) != bytes.Length)
                                 return new SensorSnapshot(LinkState.Invalid);
-                            return SensorProtocol.Decode(bytes, channel.Simulated, utc);
+                            return SensorProtocol.Decode(bytes, channel.Simulated, utc ?? DateTime.UtcNow);
                         }
                     }
                     finally { gate.ReleaseMutex(); }

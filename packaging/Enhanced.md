@@ -1,6 +1,6 @@
-﻿# Glass Monitor · 0.3.3 · 增强组件安装包
+﻿# Glass Monitor · 0.3.4 · 增强组件安装包
 
-Glass Monitor 自有源码采用 MPL-2.0，全文见 LICENSE。[获取本版本源码](https://github.com/whitetea713/GlassMonitor/tree/v0.3.3)（Code → Download ZIP）。私有阶段仅向有仓库访问权的用户分发。数据处理与清理见 PRIVACY.md。
+Glass Monitor 自有源码采用 MPL-2.0，全文见 LICENSE。[获取本版本源码](https://github.com/whitetea713/GlassMonitor/tree/v0.3.4)（Code → Download ZIP）。数据处理与清理见 PRIVACY.md。
 
 先解压到个人可写的固定目录。启动 GlassMonitor.exe，右键菜单的「增强采集」开关可以在基础和增强模式之间切换。未安装组件时使用基础模式。便携配置留在本目录，增强组件单独安装。请勿同时运行多个版本。
 
@@ -16,6 +16,8 @@ Glass Monitor 自有源码采用 MPL-2.0，全文见 LICENSE。[获取本版本�
 
 ## 停用、升级与移除
 
+安装或移除中断后，退出卡片并重新运行本版安装器。若只有受保护的专属任务或目录残留，确认移除后可再次安装。检查未通过时请勿手动放宽权限。
+
 退出卡片后等待几秒，再运行原包的 EnhancedSetup.exe，确认移除。更新前先用旧包移除，随后安装新版。移除保留配置及登录启动选项。彻底删除时请先在菜单关闭登录启动。请保留本工具用于移除。
 
 许可证及上游源码见 THIRD-PARTY-NOTICES.md 和 licenses 目录。
@@ -30,6 +32,6 @@ Right-click the widget and choose **Language** to switch immediately. System Def
 
 Verify SHA256SUMS.txt before use. This package is unsigned. Extract all files to a permanent, writable folder and open GlassMonitor.exe as a normal user. Right-click to open the menu and left-click to select. Disable Launch at Login before moving the folder. Settings stay in this folder.
 
-[English guide](https://github.com/whitetea713/GlassMonitor/blob/v0.3.3/docs/Getting-started.en.md) · [MPL-2.0 source](https://github.com/whitetea713/GlassMonitor/tree/v0.3.3)
+[English guide](https://github.com/whitetea713/GlassMonitor/blob/v0.3.4/docs/Getting-started.en.md) · [MPL-2.0 source](https://github.com/whitetea713/GlassMonitor/tree/v0.3.4)
 
-To install Enhanced Sensors, quit the widget and run EnhancedSetup.exe. Approve with the same account. This creates a protected folder and an elevated on-demand task. No driver is installed. Open the widget again to check Enhanced Sensors. To remove the component, quit the widget, wait a few seconds and run the same setup tool again. Existing 0.3.2 hosts are compatible. See THIRD-PARTY-NOTICES.md for bundled components.
+To install Enhanced Sensors, quit the widget and run EnhancedSetup.exe. Approve with the same account. This creates a protected folder and an elevated on-demand task. No driver is installed. Open the widget again to check Enhanced Sensors. To remove the component, quit the widget, wait a few seconds and run the same setup tool again. After an interrupted installation or removal, rerun this version of setup to remove a verified leftover task or folder before reinstalling. Do not bypass permission checks. See THIRD-PARTY-NOTICES.md for bundled components.

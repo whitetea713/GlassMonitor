@@ -95,12 +95,25 @@ namespace GlassMonitor
                 }
             }
 
+            static double AllGroups(Reading[] readings, uint active)
+            {
+                if (readings == null || readings.Length != active || active == 0) return double.NaN;
+                double sum = 0;
+                foreach (var reading in readings)
+                {
+                    if (!reading.Valid) return double.NaN;
+                    sum += reading.Value;
+                }
+                return sum / active;
+            }
+
+            // Dispatcher owns Collect and Dispose. Initialize publishes handles via ready.
             public SystemSample Collect(DateTime utc)
             {
                 var sample = new SystemSample();
                 long i, k, u;
                 double load = double.NaN;
-                if (GetSystemTimes(out i, out k, out u))
+                if (!multipleGroups && GetSystemTimes(out i, out k, out u))
                 {
                     if (total > 0 && k + u > total && i >= idle)
                         load = Math.Max(0, Math.Min(100, 100 - 100.0 * (i - idle) / (k + u - total)));
@@ -133,6 +146,8 @@ namespace GlassMonitor
                     }
                 }
 
+                if (multipleGroups)
+                    sample.Cpu = new Reading(AllGroups(sample.Processors, GetActiveProcessorCount(0xffff)), Unit.Percent, Source.Pdh, utc);
                 sample.Clock = new Reading(count > 0 ? totalGHz / count : double.NaN, Unit.GHz, Source.Pdh, utc);
                 return sample;
             }

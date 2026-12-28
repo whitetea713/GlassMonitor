@@ -1,6 +1,6 @@
-﻿# Glass Monitor · 0.3.3 · 基础便携版
+﻿# Glass Monitor · 0.3.4 · 基础便携版
 
-Glass Monitor 自有源码采用 MPL-2.0，全文见 LICENSE。[获取本版本源码](https://github.com/whitetea713/GlassMonitor/tree/v0.3.3)（Code → Download ZIP）。私有阶段仅向有仓库访问权的用户分发。数据处理与清理见 PRIVACY.md。
+Glass Monitor 自有源码采用 MPL-2.0，全文见 LICENSE。[获取本版本源码](https://github.com/whitetea713/GlassMonitor/tree/v0.3.4)（Code → Download ZIP）。数据处理与清理见 PRIVACY.md。
 
 适用于 Windows x64 和 .NET Framework 4.8。文件未签名，请先比对 SHA256SUMS.txt。解压到当前用户可写的目录，启动 GlassMonitor.exe。无需管理员权限、传感器服务、计划任务或驱动安装。此包不包含增强采集器。若本账户已有已授权的采集器，可在右键菜单打开「增强采集」。关闭后回到基础模式，不会卸载组件。
 
@@ -16,4 +16,4 @@ Right-click the widget and choose **Language** to switch immediately. System Def
 
 Verify SHA256SUMS.txt before use. This package is unsigned. Extract all files to a permanent, writable folder and open GlassMonitor.exe as a normal user. Right-click to open the menu and left-click to select. Disable Launch at Login before moving the folder. Settings stay in this folder.
 
-[English guide](https://github.com/whitetea713/GlassMonitor/blob/v0.3.3/docs/Getting-started.en.md) · [MPL-2.0 source](https://github.com/whitetea713/GlassMonitor/tree/v0.3.3)
+[English guide](https://github.com/whitetea713/GlassMonitor/blob/v0.3.4/docs/Getting-started.en.md) · [MPL-2.0 source](https://github.com/whitetea713/GlassMonitor/tree/v0.3.4)

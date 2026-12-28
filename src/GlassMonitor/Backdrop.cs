@@ -6,7 +6,7 @@ using System.Numerics;
 
 namespace GlassMonitor
 {
-    internal class Backdrop
+    internal class Backdrop : IDisposable
     {
         [ComImport, Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
         interface DesktopInterop
@@ -29,6 +29,24 @@ namespace GlassMonitor
         Compositor c;
         DesktopWindowTarget target;
         SpriteVisual sprite;
+        public void Dispose()
+        {
+            // The dispatcher queue is shared by all layers on this UI thread.
+            Release(target);
+            Release(sprite);
+            Release(c);
+            target = null;
+            sprite = null;
+            c = null;
+        }
+
+        static void Release(IDisposable resource)
+        {
+            if (resource == null) return;
+            try { resource.Dispose(); }
+            catch (Exception e) { System.Diagnostics.Trace.WriteLine(e.Message); }
+        }
+
         public void Resize(float width, float height, float radius)
         {
             sprite.Size = new Vector2(width, height);
@@ -52,8 +70,8 @@ namespace GlassMonitor
             c = new Compositor();
             IntPtr ptr;
             ((DesktopInterop)(object)c).CreateDesktopWindowTarget(hwnd, false, out ptr);
-            target = (DesktopWindowTarget)Marshal.GetObjectForIUnknown(ptr);
-            Marshal.Release(ptr);
+            try { target = (DesktopWindowTarget)Marshal.GetObjectForIUnknown(ptr); }
+            finally { Marshal.Release(ptr); }
             sprite = c.CreateSpriteVisual();
             sprite.Size = new Vector2(width, height);
             var geo = c.CreateRoundedRectangleGeometry();

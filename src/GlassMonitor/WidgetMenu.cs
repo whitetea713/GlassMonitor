@@ -245,7 +245,7 @@ namespace GlassMonitor
 
         System.Windows.Controls.Primitives.CustomPopupPlacement[] PlacePopup(Size popup, Size target, Point offset)
         {
-            var dpi = VisualTreeHelper.GetDpi(this);
+            // WPF custom placement already supplies device pixels.
             XY dest = MenuLocation(menuPoint, menuArea, (int)Math.Round(popup.Width), (int)Math.Round(popup.Height), menuScale);
             Point origin = PointToScreen(new Point(0, 0));
             return new[]
@@ -349,6 +349,7 @@ namespace GlassMonitor
             item.IsChecked = enhanced != null;
             modeStatus.Text = enhanced == null ? UiLanguage.Text("基础模式", "Basic mode") :
                 link == LinkState.Ready ? UiLanguage.Text("增强模式", "Enhanced mode") :
+                enhanced.ConnectionDelayed ? UiLanguage.Text("请检查增强组件", "Check sensor host") :
                 link == LinkState.Initializing || link == LinkState.Offline ? UiLanguage.Text("等待连接", "Connecting…") : UiLanguage.Text("增强数据不可用", "Sensor data unavailable");
         }
 
@@ -387,7 +388,7 @@ namespace GlassMonitor
             {
                 bool before = locked;
                 locked = Option(0).IsChecked;
-                if (!Save())
+                if (!SavePosition())
                 {
                     locked = before;
                     Option(0).IsChecked = before;
@@ -397,8 +398,9 @@ namespace GlassMonitor
             };
             Option(1).Click += delegate
             {
+                placement = null;
                 Home();
-                Save();
+                SavePosition();
             };
             Option(3).Click += delegate
             {
@@ -550,6 +552,7 @@ namespace GlassMonitor
 
         void ClearMenuGlass()
         {
+            if (menuFrost != null) menuFrost.Dispose();
             if (menuLayer != null)
             {
                 menuLayer.Close();

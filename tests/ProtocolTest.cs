@@ -153,6 +153,8 @@ class ProtocolTest
             try { Check(busy.Wait(1000) && busy.Result.State == LinkState.Busy, "nonblocking when writer owns mutex"); }
             finally { gate.ReleaseMutex(); }
             Check(reader.Collect(now).State == LinkState.Ready, "recovery after invalid frames");
+            Check(reader.Collect(now.AddTicks(-1)).State == LinkState.Invalid, "strict explicit clock");
+            Check(reader.CollectLive().State == LinkState.Ready, "live clock acquired after read");
         }
     }
 

@@ -1,18 +1,18 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。建议先试基础模式，确认你需要哪些额外读数。
 
 ## 1. 下载和校验
 
-在发行页的 **Assets** 下下载 Basic 或 Enhanced ZIP，再下载同一版本的 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/SHA256SUMS.txt)。GitHub 自动生成的 Source code 是开发源码。
+在发行页的 **Assets** 下下载 Basic 或 Enhanced ZIP，再下载同一版本的 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/SHA256SUMS.txt)。GitHub 自动生成的 Source code 是开发源码。
 
 在下载目录打开 PowerShell，选择与你下载的文件对应的一行运行。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.3.3-win-x64-Basic.zip -Algorithm SHA256
-Get-FileHash .\GlassMonitor-0.3.3-win-x64-Enhanced.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.4-win-x64-Basic.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
 ```
 
 将 Hash 一列与校验文件中同名 ZIP 的整串字符对比，忽略大小写。不一致时停止使用。当前版本未签名，哈希只用于核对文件完整性，请确认来源。

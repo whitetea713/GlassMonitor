@@ -52,14 +52,14 @@ namespace GlassMonitor
         }
 
         bool dragging, refreshQueued, resetGlass;
-        void RestoreScreen()
+        void RestoreScreen(bool final = false)
         {
             if (placement == null || placement.Length < 6)
                 return;
             try
             {
                 var fields = placement;
-                placement = null;
+                if (final) placement = null;
                 IntPtr monitor = IntPtr.Zero;
                 EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate (IntPtr m, IntPtr dc, ref Bounds bounds, IntPtr state)
                 {
@@ -192,6 +192,7 @@ namespace GlassMonitor
             }
             catch
             {
+                if (frost != null) frost.Dispose();
                 if (layer != null)
                     layer.Close();
                 pane = IntPtr.Zero;
@@ -297,7 +298,7 @@ namespace GlassMonitor
             {
                 SetWindowPos(hw, IntPtr.Zero, x, y, 0, 0, 1 | 4 | 16);
                 SyncLayer();
-                Save();
+                if (placement == null) Save();
             }
         }
 

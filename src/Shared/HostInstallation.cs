@@ -31,16 +31,27 @@ namespace GlassMonitor
             return service;
         }
 
+        internal static bool SameUser(string account)
+        {
+            if (string.IsNullOrWhiteSpace(account)) return false;
+            if (account == Sid) return true;
+            try { return new NTAccount(account).Translate(typeof(SecurityIdentifier)).Value == Sid; }
+            catch (IdentityNotMappedException) { return false; }
+            catch (ArgumentException) { return false; }
+            catch (SystemException) { return false; }
+        }
+
         public static bool MatchesDefinition(dynamic definition)
         {
             if ((string)definition.RegistrationInfo.Description != Name ||
                 (int)definition.Actions.Count != 1 || (int)definition.Triggers.Count != 0 ||
                 (int)definition.Principal.LogonType != 3 || (int)definition.Principal.RunLevel != 1) return false;
-            if (!(bool)definition.Settings.AllowDemandStart || (bool)definition.Settings.WakeToRun ||
+            if ((bool)definition.Settings.DisallowStartIfOnBatteries || (bool)definition.Settings.StopIfGoingOnBatteries ||
+                (string)definition.Settings.ExecutionTimeLimit != "PT0S" || !(bool)definition.Settings.AllowDemandStart || (bool)definition.Settings.WakeToRun ||
                 (bool)definition.Settings.StartWhenAvailable || (int)definition.Settings.MultipleInstances != 2)
                 return false;
             string account = definition.Principal.UserId;
-            if (account != Sid && new NTAccount(account).Translate(typeof(SecurityIdentifier)).Value != Sid) return false;
+            if (!SameUser(account)) return false;
             dynamic action = definition.Actions[1];
             return (int)action.Type == 0 && (string)action.Path == Image &&
                    (string)action.WorkingDirectory == Folder && (string)action.Arguments == Arguments;

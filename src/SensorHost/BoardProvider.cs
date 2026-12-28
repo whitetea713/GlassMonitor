@@ -12,7 +12,8 @@ namespace GlassMonitor
         readonly Computer computer;
         object asus;
         DateTime vendorRetry;
-        long lastScan = -10000;
+        long lastScan = -10000, retryChip;
+        int failureDelay = 10000;
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly BoardRecovery recovery = new BoardRecovery();
         bool libre, open, avoidChip;
@@ -86,14 +87,16 @@ namespace GlassMonitor
                     query.Options.Timeout = TimeSpan.FromSeconds(1);
                     using (var rows = query.Get())
                     foreach (ManagementObject row in rows) using (row)
+                    try
                     {
                         string path = Convert.ToString(row["Identifier"]);
-                        if (row["Value"] == null || !(path.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) ||
+                        if (row["Value"] == null || row["Value"] == DBNull.Value || !(path.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) ||
                             path.StartsWith("/motherboard/", StringComparison.OrdinalIgnoreCase) ||
                             path.StartsWith("/ec/", StringComparison.OrdinalIgnoreCase))) continue;
                         result.Add(BoardOrigin.Shared, provider + path, Convert.ToString(row["Name"]),
                             Convert.ToString(row["SensorType"]) == "Voltage", Convert.ToDouble(row["Value"]));
                     }
+                    catch (Exception e) { Trace.WriteLine(e.Message); }
                 }
             }
             catch (Exception e) { Trace.WriteLine(e.Message); }
@@ -162,8 +165,9 @@ namespace GlassMonitor
             try
             {
                 ScanMonitors(clock.ElapsedMilliseconds, 10000);
-                computer.IsMotherboardEnabled = desktop && !avoidChip;
-                if (computer.IsMotherboardEnabled)
+                if (clock.ElapsedMilliseconds >= retryChip)
+                    computer.IsMotherboardEnabled = desktop && !avoidChip;
+                if (clock.ElapsedMilliseconds >= retryChip && computer.IsMotherboardEnabled)
                 {
                     bool blocked;
                     result = ReadBoards(out blocked);
@@ -180,9 +184,17 @@ namespace GlassMonitor
                             if (result.HasDirectCore) recovery.Recovered(start, clock.ElapsedMilliseconds);
                         }
                     }
+                    failureDelay = 10000;
                 }
             }
-            catch (Exception e) { Trace.WriteLine(e.Message); avoidChip = true; }
+            catch (Exception e)
+            {
+                Trace.WriteLine(e.Message);
+                retryChip = clock.ElapsedMilliseconds + failureDelay;
+                failureDelay = Math.Min(300000, failureDelay * 2);
+                try { computer.IsMotherboardEnabled = false; }
+                catch (Exception closeError) { Trace.WriteLine(closeError.Message); }
+            }
             if (libre) Shared("LibreHardwareMonitor", result);
             if (open) Shared("OpenHardwareMonitor", result);
             if (desktop) Vendor(result);

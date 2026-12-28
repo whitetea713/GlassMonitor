@@ -1,18 +1,18 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.3.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.3)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11. Start in basic mode to see what your hardware reports.
 
 ## 1. Verify the download
 
-Under **Assets**, download one ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.3/SHA256SUMS.txt). The automatically generated Source code archives are for development.
+Under **Assets**, download one ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/SHA256SUMS.txt). The automatically generated Source code archives are for development.
 
 Open PowerShell in the download folder and run the line matching your ZIP.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.3.3-win-x64-Basic.zip -Algorithm SHA256
-Get-FileHash .\GlassMonitor-0.3.3-win-x64-Enhanced.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.4-win-x64-Basic.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
 ```
 
 Compare the full hash with the line for that filename, ignoring case. Stop if they differ. The release is unsigned. Checksums help detect damaged files but cannot establish publisher identity.

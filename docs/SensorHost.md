@@ -1,4 +1,6 @@
-﻿# SensorHost · 0.3.3 硬件采集与 v1 协议
+﻿# SensorHost · 0.3.4 硬件采集与 v1 协议
+
+升级 LibreHardwareMonitor 时，须验证 ResetMin 后未刷新通道的 Min 仍为空、真实刷新后重新出现。复测 AMD 温度来源歧义、主板冲突避让和独显休眠。System.Management 的锁定包保留供依赖及许可校验，运行时使用 Framework 自带程序集。
 
 SensorHost 是独立的 x64 进程，开发版保留控制台，可选安装包使用无控制台构建。受管模式由用户单独授权的任务启动，详见[部署说明](Deployment.md)。基础版默认不轮询，不启动子进程，不显示模拟值。两个项目按源码链接共享模型和协议，无需附带 Shared.dll。
 

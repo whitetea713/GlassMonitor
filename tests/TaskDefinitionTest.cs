@@ -11,11 +11,19 @@ class TaskDefinitionTest
         {
             if (new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
                 throw new Exception("Use ordinary permissions");
+            if (Host.SameUser(null) || Host.SameUser(" ") || Host.SameUser(new string('x', 600)) || !Host.SameUser(Host.Sid))
+                throw new Exception("Invalid principal handling");
             dynamic definition = Deployment.Definition(Host.Scheduler());
             if (!Host.MatchesDefinition(definition) || (bool)definition.Settings.WakeToRun ||
                 !(bool)definition.Settings.AllowDemandStart || (int)definition.Settings.MultipleInstances != 2)
                 throw new Exception("Definition mismatch");
             Console.WriteLine("PASS interactive, on-demand, no trigger, no wake, one instance");
+            definition.Settings.ExecutionTimeLimit = "PT1H";
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected time limit");
+            definition.Settings.ExecutionTimeLimit = "PT0S";
+            definition.Settings.StopIfGoingOnBatteries = true;
+            if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected battery stop");
+            definition.Settings.StopIfGoingOnBatteries = false;
             definition.Settings.WakeToRun = true;
             if (Host.MatchesDefinition(definition)) throw new Exception("Unexpected WakeToRun");
             definition.Settings.WakeToRun = false;

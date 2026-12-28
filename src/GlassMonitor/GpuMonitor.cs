@@ -15,6 +15,20 @@ namespace GlassMonitor
             IntPtr q, engine, dedicated, shared;
             Adapter[] cards = new Adapter[0];
             int scan, reset, misses;
+            DateTime retry, reopen;
+
+            static bool Usable(int status, double value)
+            {
+                return (status == 0 || status == 1) && value >= 0 && !double.IsInfinity(value);
+            }
+
+            IntPtr Add(string path)
+            {
+                IntPtr handle;
+                if (PdhAddEnglishCounterW(q, path, IntPtr.Zero, out handle) == 0) return handle;
+                retry = DateTime.UtcNow.AddMinutes(1);
+                return IntPtr.Zero;
+            }
             public bool Economy;
             public bool RefreshPending { get { return Volatile.Read(ref reset) != 0; } }
             public void Reset()
@@ -31,6 +45,8 @@ namespace GlassMonitor
 
             void Open()
             {
+                if (DateTime.UtcNow < reopen) return;
+                if (retry != DateTime.MinValue && DateTime.UtcNow >= retry) Close();
                 if (q != IntPtr.Zero)
                     return;
                 if (PdhOpenQueryW(null, IntPtr.Zero, out q) != 0)
@@ -39,9 +55,10 @@ namespace GlassMonitor
                     return;
                 }
 
-                PdhAddEnglishCounterW(q, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out engine);
-                PdhAddEnglishCounterW(q, @"\GPU Adapter Memory(*)\Dedicated Usage", IntPtr.Zero, out dedicated);
-                PdhAddEnglishCounterW(q, @"\GPU Adapter Memory(*)\Shared Usage", IntPtr.Zero, out shared);
+                retry = DateTime.MinValue;
+                engine = Add(@"\GPU Engine(*)\Utilization Percentage");
+                dedicated = Add(@"\GPU Adapter Memory(*)\Dedicated Usage");
+                shared = Add(@"\GPU Adapter Memory(*)\Shared Usage");
             }
 
             void Values(IntPtr counter, Action<string, double> consume)
@@ -60,10 +77,8 @@ namespace GlassMonitor
                     for (int i = 0; i < count && i < size / 24; i++)
                     {
                         var p = IntPtr.Add(buffer, 24 * i);
-                        if (Marshal.ReadInt32(p, 8) > 1)
-                            continue;
                         double value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(p, 16));
-                        if (value >= 0)
+                        if (Usable(Marshal.ReadInt32(p, 8), value))
                             consume(Marshal.PtrToStringUni(Marshal.ReadIntPtr(p)), value);
                     }
                 }
@@ -75,7 +90,9 @@ namespace GlassMonitor
 
             public Frame[] Collect(DateTime utc)
             {
-                if (Interlocked.Exchange(ref reset, 0) != 0 || scan-- <= 0)
+                bool refresh = Interlocked.Exchange(ref reset, 0) != 0;
+                if (refresh) { Close(); reopen = DateTime.MinValue; }
+                if (refresh || scan-- <= 0)
                 {
                     var next = Adapter.All();
                     misses = next.Length == 0 ? Math.Min(3, misses + 1) : 0;
@@ -110,10 +127,12 @@ namespace GlassMonitor
                     return frames;
                 }
 
+                if (utc < reopen) return frames;
                 Open();
                 if (q == IntPtr.Zero || PdhCollectQueryData(q) != 0)
                 {
                     Close();
+                    reopen = utc.AddSeconds(5);
                     return frames;
                 }
 
@@ -220,6 +239,18 @@ namespace GlassMonitor
         GpuAccess.Profile profile;
         bool skipPoll;
         bool pending;
+        // The worker owns native handles while collecting, never while waiting for the dispatcher.
+        int gpuState; // idle, collecting, closed
+        void ReleaseGpu()
+        {
+            passive.Close();
+            nvml.Dispose();
+        }
+
+        void CloseGpu()
+        {
+            if (Interlocked.Exchange(ref gpuState, 2) == 0) ReleaseGpu();
+        }
         DateTime lastGpu = DateTime.MinValue;
         void PollAdapters()
         {
@@ -230,6 +261,7 @@ namespace GlassMonitor
                 skipPoll = false;
                 return;
             }
+            if (Interlocked.CompareExchange(ref gpuState, 1, 0) != 0) return;
             pending = true;
             // Capture the UI selection. A late result stays on its own adapter frame.
             string selected = current == null ? chosen : current.card.Id;
@@ -258,21 +290,17 @@ namespace GlassMonitor
                             target.VoltageKey = target.card.PciKey();
                     }
                 }
-                catch
+                catch { ReleaseGpu(); }
+                finally
                 {
-                    passive.Close();
-                    nvml.Dispose();
+                    if (Interlocked.CompareExchange(ref gpuState, 0, 1) == 2) ReleaseGpu();
                 }
 
-                if (Dispatcher.HasShutdownStarted)
-                {
-                    nvml.Dispose();
-                    passive.Close();
-                    return;
-                }
+                if (Volatile.Read(ref gpuState) == 2 || Dispatcher.HasShutdownStarted) return;
 
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
+                    if (gpuState == 2) return;
                     pending = false;
                     if (chosen != requested)
                     {
