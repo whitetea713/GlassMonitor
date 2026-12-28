@@ -4,13 +4,13 @@
 
 一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
 
-[**下载 Windows x64 · v0.4.0 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/GlassMonitor-0.4.0-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+[**下载 Windows x64 · v0.4.1 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/GlassMonitor-0.4.1-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
 
 | 常驻桌面 | 鼠标悬停 |
 | :---: | :---: |
 | ![单色卡片显示 CPU 和 GPU 曲线、逻辑处理器负载与内存圆环](docs/images/idle.png) | ![悬停后的彩色卡片，包含温度、功耗、电压与风扇读数](docs/images/hover.png) |
 
-*早期 Windows 11 增强模式截图。当前版本内存单位为 GiB，菜单另有「获取更新」。读数取决于硬件。*
+*早期 Windows 11 增强模式截图。当前版本内存单位为 GiB。读数取决于硬件。*
 
 ## 第一次使用
 
@@ -33,7 +33,7 @@
 - **悬停核心柱**查看逻辑处理器、物理核心与负载。Windows 能可靠区分核心类型时才显示分组。
 - **GPU → 自动选择**会考虑设备状态与负载。也可手动选卡。笔记本采用保守的被动采集策略，休眠显卡可能没有实时数据。
 - **语言**可选跟随系统、简体中文和 English，切换后立即生效。默认跟随 Windows 显示语言，未支持的语言回退英文。
-- **获取更新**显示当前版本，经确认后打开官方发行页。退出卡片后运行新版 Install.exe 即可覆盖更新安装版。没有自动下载或后台更新服务。
+- 从 [GitHub 发行页](https://github.com/whitetea713/GlassMonitor/releases/latest) 下载并解压新版。退出卡片后运行新版 Install.exe 即可覆盖更新安装版。没有自动下载或后台更新服务。
 - **退出小组件**后，从开始菜单或原便携目录重新打开。移动便携目录前先关闭登录启动。
 
 ## 进一步了解

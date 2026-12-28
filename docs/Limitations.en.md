@@ -1,4 +1,4 @@
-# Known limitations in v0.4.0
+# Known limitations in v0.4.1
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 

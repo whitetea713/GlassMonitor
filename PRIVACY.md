@@ -1,6 +1,6 @@
 ﻿# 本地数据与隐私
 
-Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。启用增强采集后可读取温度、功耗、电压与转速，并可能查询本机监控软件的 WMI 或主板服务。为避免同时访问主板传感器，增强采集会在本机枚举进程名称并与已知监控工具比对，不保存或上传进程列表。项目自有运行代码没有账号、后台联网更新、遥测上传或远程控制功能。启用增强采集时会检查本机 PawnIO 驱动状态。只有用户确认后，更新和驱动提示才会通过默认浏览器打开 GitHub 或 PawnIO 官网。首次完整构建会下载锁定的 NuGet 包。系统、驱动、第三方工具和 GitHub 的网络行为不在本说明范围内。
+Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。启用增强采集后可读取温度、功耗、电压与转速，并可能查询本机监控软件的 WMI 或主板服务。为避免同时访问主板传感器，增强采集会在本机枚举进程名称并与已知监控工具比对，不保存或上传进程列表。项目自有运行代码没有账号、后台联网更新、遥测上传或远程控制功能。启用增强采集时会检查本机 PawnIO 驱动状态。只有用户确认后，安装文件缺失和驱动提示才会通过默认浏览器打开 GitHub 或 PawnIO 官网。首次完整构建会下载锁定的 NuGet 包。系统、驱动、第三方工具和 GitHub 的网络行为不在本说明范围内。
 
 ## 保存位置与清理
 
@@ -11,6 +11,6 @@ Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。�
 
 ## Privacy and local data
 
-Glass Monitor reads hardware and power information locally. Enhanced Sensors may query WMI and motherboard services. It checks running process names locally for other monitors to avoid hardware conflicts. It does not save or upload the process list. The application has no account system, telemetry upload or remote control. Initial builds fetch pinned NuGet packages. Enhanced setup checks the local PawnIO driver status. Update and driver prompts open GitHub or PawnIO in the default browser only on confirmation. There are no background update checks.
+Glass Monitor reads hardware and power information locally. Enhanced Sensors may query WMI and motherboard services. It checks running process names locally for other monitors to avoid hardware conflicts. It does not save or upload the process list. The application has no account system, telemetry upload or remote control. Initial builds fetch pinned NuGet packages. Enhanced setup checks the local PawnIO driver status. Missing installer and driver prompts open GitHub or PawnIO in the default browser only on confirmation. There are no background update checks.
 
 Portable settings live beside the app. Without portable.flag they are in %LocalAppData%\GlassMonitor. Quit the widget before removing Glass.ini and its .gpu, .language and .mode companions. These files may identify displays and devices. Disable Launch at Login before moving the folder. Enhanced Sensors uses a per-user task, installation folder and session-local IPC. Other processes under your account may read or interfere with that data. Removing only the host leaves settings, startup preferences and drivers intact. Installing adds Start and uninstall entries for the current user. Windows uninstall removes the installed app’s login entry and offers to keep or delete installed preferences. Portable folders and drivers remain. Redact device IDs, user paths and account identifiers before sharing diagnostics.

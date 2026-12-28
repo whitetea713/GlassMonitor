@@ -1,5 +1,9 @@
 ﻿# 更新日志
 
+## 0.4.1 · Windows x64
+
+- 移除右键菜单中的「获取更新」。手动更新可从 [GitHub 发行页](https://github.com/whitetea713/GlassMonitor/releases/latest) 下载新版。增强安装器和采集器沿用 0.4.0，无需重新授权。
+
 ## 0.4.0 · Windows x64
 
 - 下载统一为一个 ZIP。运行 GlassMonitor.exe 可直接便携使用，Install.exe 提供按用户安装、开始菜单、覆盖更新和 Windows 卸载入口。

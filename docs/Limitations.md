@@ -1,4 +1,4 @@
-﻿# 0.4.0 已知限制
+﻿# 0.4.1 已知限制
 
 [English](Limitations.en.md) · [首次使用](Getting-started.md)
 

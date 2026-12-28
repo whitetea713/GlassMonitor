@@ -4,13 +4,13 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[**Download Windows x64 · v0.4.0 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/GlassMonitor-0.4.0-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
+[**Download Windows x64 · v0.4.1 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/GlassMonitor-0.4.1-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
 | ![Monochrome widget with CPU and GPU graphs and memory rings](docs/images/idle.png) | ![Color view with temperatures, power, voltage and fan speeds](docs/images/hover.png) |
 
-*Earlier Windows 11 screenshots with Enhanced Sensors. The current version uses GiB and adds Get Updates to the menu. Available readings depend on your hardware.*
+*Earlier Windows 11 screenshots with Enhanced Sensors. The current version uses GiB. Available readings depend on your hardware.*
 
 ## Get started
 
@@ -33,7 +33,7 @@ Installing the widget does not need elevation. The optional sensor host requires
 - **Hover over a bar** to see the logical processor, physical core and usage. Core types appear only when Windows provides enough topology information.
 - **GPU → Automatic** selects an adapter based on activity and power state. You can also select a device manually. Laptops use passive monitoring, so sleeping GPUs may have no readings.
 - **Language** switches between System Default, 简体中文 and English immediately. The default follows the Windows display language, falling back to English for unsupported languages.
-- **Get Updates** shows the current version and asks before opening the latest release in your browser. Quit and run the new Install.exe to update an installed copy. No background update service is used.
+- Download and extract the [latest release](https://github.com/whitetea713/GlassMonitor/releases/latest). Quit and run the new Install.exe to update an installed copy. No background update service is used.
 - **Quit Glass Monitor** exits the widget. Reopen from Start or the portable folder. Disable Launch at Login before moving the portable folder.
 
 [Installation, upgrade and removal](docs/Getting-started.en.md) · [Hardware coverage](docs/Limitations.en.md)

@@ -1,15 +1,15 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.0](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.0)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.1)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在 **Assets** 下载 GlassMonitor-0.4.0-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
+在 **Assets** 下载 GlassMonitor-0.4.1-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.1-win-x64.zip -Algorithm SHA256
 ```
 
 将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。
@@ -42,7 +42,7 @@ Get-FileHash .\GlassMonitor-0.4.0-win-x64.zip -Algorithm SHA256
 
 ## 更新、移除与个人数据
 
-- **获取更新**会显示版本，经确认后用浏览器打开发行页。下载并校验新版后先退出卡片。安装版直接运行新版 Install.exe，保留设置。检测到兼容的旧采集器时可另行授权更新。
+- 从 [GitHub 发行页](https://github.com/whitetea713/GlassMonitor/releases/latest) 下载并校验新版，退出卡片后解压。安装版直接运行新版 Install.exe，保留设置。检测到兼容的旧采集器时可另行授权更新。
 - **便携更新**请保留原路径和 Glass.ini、Glass.ini.gpu、Glass.ini.mode、Glass.ini.language，使用新包中的完整文件。若更换目录，先关闭登录启动，迁移后再开启。旧版用户也可将四份配置放在新包解压目录后运行 Install.exe，按提示导入。登录项只在原目标与同目录程序相符时迁移。
 - **安装版卸载**先退出卡片，在 Windows 设置 → 应用 → 已安装的应用中卸载 Glass Monitor。若存在共享采集器，确认移除及 UAC 后才会继续，其他便携副本也将失去增强读数。可选择保留或删除安装版设置。仅清理指向安装版的登录启动项。
 - **纯便携卸载**关闭登录启动并退出，再删除解压目录。安装版不会删除下载文件或便携副本。旧版独立采集器仍可用原版本的 EnhancedSetup.exe 移除。

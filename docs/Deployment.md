@@ -1,4 +1,4 @@
-﻿# 0.4.0 · Windows x64 统一发行包
+﻿# 0.4.1 · Windows x64 统一发行包
 
 在 Windows x64 仓库根目录运行以下命令。完整打包需要 .NET Framework 4.8 和系统 PowerShell，首次下载锁定的 NuGet 依赖及 Inno Setup 编译器。
 

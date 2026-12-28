@@ -48,6 +48,7 @@ class Smoke
         Check(menu.IsOpen, "Right click on widget should open menu");
         menu.UpdateLayout();
         int count = 0;
+        Check(menu.Items.Count == 9 && menu.Items[7] is Separator && (string)((MenuItem)menu.Items[8]).Tag == "quit", "Menu ends with separator and quit after language");
         foreach (object entry in menu.Items)
         {
             var item = entry as MenuItem;

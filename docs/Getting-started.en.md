@@ -1,15 +1,15 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.0](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.0)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.1)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
 
 ## 1. Verify the download
 
-Under **Assets** download GlassMonitor-0.4.0-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
+Under **Assets** download GlassMonitor-0.4.1-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.1-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.
@@ -33,7 +33,6 @@ Drag with the left mouse button. Right-click the widget to open the menu, then l
 | GPU → Automatic | Choose automatically or pick an adapter by name |
 | Enhanced Sensors | Connect to the optional sensor host |
 | Language | System Default, 简体中文 or English |
-| Get Updates | Show the version and ask before opening GitHub |
 | Quit Glass Monitor | Reopen from Start or your portable folder |
 
 ## 3. Optional enhanced sensors
@@ -55,7 +54,7 @@ Drag with the left mouse button. Right-click the widget to open the menu, then l
 
 ## Upgrade or remove
 
-- **Installed update** · Choose Get Updates, confirm to open GitHub and verify the new package. Quit before running the new Install.exe. It keeps settings and can offer a separate update for a compatible older host.
+- **Installed update** · Download and verify the [latest release](https://github.com/whitetea713/GlassMonitor/releases/latest). Quit before running the new Install.exe. It keeps settings and can offer a separate update for a compatible older host.
 - **Portable update** · Quit and replace the package files in the same location, keeping Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language. Disable Launch at Login before moving folders. To migrate an older version, put those files beside the new Install.exe before installing. Only a startup entry pointing at the adjacent portable executable can be migrated.
 - **Installed removal** · Quit and select Glass Monitor under Windows Settings → Apps → Installed apps → Uninstall. If a shared host is present, removal needs confirmation and UAC. Other portable copies lose access to that host. Choose whether to keep installed settings. Only a login entry pointing at the installed widget is removed.
 - **Portable removal** · Disable Launch at Login, quit and delete the extracted folder. Installed copies do not remove downloaded or portable files. Legacy standalone hosts can also be removed with their original EnhancedSetup.exe.

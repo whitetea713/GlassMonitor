@@ -212,7 +212,6 @@ namespace GlassMonitor
  <MenuItem Header=""GPU"" Tag=""device"" StaysOpenOnClick=""True""/>
  <MenuItem Tag=""mode"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <MenuItem Tag=""language"" StaysOpenOnClick=""True""/>
- <MenuItem Tag=""updates""/>
  <Separator/>
  <MenuItem Tag=""quit""/>
 </ContextMenu>";
@@ -328,8 +327,7 @@ namespace GlassMonitor
             Option(3).Header = UiLanguage.Text("登录后自动启动", "Launch at Login");
             modeTitle.Text = UiLanguage.Sensors;
             Option(6).Header = UiLanguage.Text("语言", "Language");
-            Option(7).Header = UiLanguage.Text("获取更新…", "Get Updates…");
-            Option(9).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
+            Option(8).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
             var check = Geometry.Parse("M3,9 L7,13 L15,5");
             foreach (MenuItem choice in Option(6).Items)
             {
@@ -368,16 +366,7 @@ namespace GlassMonitor
             controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
             Option(1).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
             Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
-            Option(7).Icon = Geometry.Parse("M9,1.5 V11 M5.5,7.5 L9,11 L12.5,7.5 M2,11 V15 H16 V11");
-            Option(7).Click += delegate
-            {
-                string version = typeof(Glass).Assembly.GetName().Version.ToString(3);
-                if (LocalizedDialog.Show("Glass Monitor  " + version + UiLanguage.Text(
-                    "\n\n打开 GitHub 最新版本页面？下载后退出卡片，安装版运行新版 Install.exe，便携版请保留 Glass.ini 及其设置文件。",
-                    "\n\nOpen the latest release on GitHub? Quit the widget before updating. Run the new Install.exe for an installed copy. For portable use, keep Glass.ini and its settings files."),
-                    "Glass Monitor", true)) Visit(Releases);
-            };
-            Option(9).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(8).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
             Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
             Option(5).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
             var mode = new StackPanel();
@@ -434,7 +423,7 @@ namespace GlassMonitor
 
                 Option(3).IsChecked = AutoRun();
             };
-            Option(9).Click += delegate
+            Option(8).Click += delegate
             {
                 controls.IsOpen = false;
                 Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
