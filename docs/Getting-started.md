@@ -1,43 +1,35 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.0](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.0)
 
-适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。建议先试基础模式，确认你需要哪些额外读数。
+适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在发行页的 **Assets** 下下载 Basic 或 Enhanced ZIP，再下载同一版本的 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/SHA256SUMS.txt)。GitHub 自动生成的 Source code 是开发源码。
-
-在下载目录打开 PowerShell，选择与你下载的文件对应的一行运行。
+在 **Assets** 下载 GlassMonitor-0.4.0-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.3.4-win-x64-Basic.zip -Algorithm SHA256
-Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.0-win-x64.zip -Algorithm SHA256
 ```
 
-将 Hash 一列与校验文件中同名 ZIP 的整串字符对比，忽略大小写。不一致时停止使用。当前版本未签名，哈希只用于核对文件完整性，请确认来源。
+将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。
 
 ## 2. 启动卡片
 
-1. 将整个 ZIP 解压到固定、仅自己可写的文件夹。保留 portable.flag 和其他随包文件。
-2. 以普通权限运行 **GlassMonitor.exe**。首次运行在主屏右上角显示卡片，曲线随采样逐渐填满。无需运行安装器即可查看基础指标。
-3. 左键拖动卡片。右键打开菜单，左键切换「锁定位置」或「登录后自动启动」。开关操作后菜单保持打开，点击空白处收起。若看不到卡片，请先检查是否已有实例在其他屏幕运行。
-4. 退出后，双击原目录的 GlassMonitor.exe 重新打开。请保留固定目录，登录启动会记录此路径。
+- **日常使用**　运行 Install.exe 为当前用户安装。完成后从开始菜单打开 Glass Monitor。普通安装无需 UAC，不会默认打开登录启动。
+- **纯便携**　运行 GlassMonitor.exe。保留 portable.flag，设置写在解压目录。直接运行不会创建快捷方式、卸载项或增强任务。
+
+首次打开在主屏右上角显示卡片。左键拖动，右键打开菜单，左键操作开关。要开机显示，请勾选「登录后自动启动」。关闭后从开始菜单或便携目录重新打开。同一会话只能运行一个副本。
 
 **语言切换**　右键卡片，选择「语言」或「Language」，可在跟随系统、简体中文和 English 之间即时切换。跟随系统时，启动时读取 Windows 显示语言，未支持的语言使用英文。
 
-同一便携目录的安装器会沿用卡片的语言偏好。首次安装前也可先打开该目录的卡片，选好语言并退出，再运行 EnhancedSetup.exe。不同目录的便携副本各自保存设置。Windows 的 UAC 提示由系统决定语言。
-
 ## 3. 按需启用增强采集
 
-只需要 CPU、GPU 负载和内存时可跳过。两个 ZIP 的主程序相同。已使用基础包的用户可先退出卡片，将 Enhanced 解压到独立干净目录，仅用它安装组件，再回到原卡片打开「增强采集」。保留 Enhanced 目录供卸载使用。
-
-1. 从卡片菜单选择「退出小组件」。确保当前账户本身可以提升为管理员，不支持改用其他账户授权。
-2. 运行 Enhanced 目录的 **EnhancedSetup.exe**。确认提示为启用，再确认 Windows 授权。若提示移除，说明存在已安装组件或中断后的残留，请先取消并核对。
-3. 正常打开 GlassMonitor.exe，右键检查「增强采集」。未设置偏好时，增强包会尝试连接已安装的组件；基础包需手动开启。已保存的选择优先。
-4. 等待数秒预热。没有可用数据的项目可能显示横线或隐藏。该组件不安装 PawnIO 驱动。硬件支持、驱动、供电策略、其他监控软件都会影响读数。
-
-安装器在 Program Files 中创建当前账户的专用目录及按需高权限任务。同一账户的便携副本共享组件。关闭「增强采集」会停止请求数据，仍保留安装。详见[权限边界](../SECURITY.md)。
+1. 在卡片上右键开启「增强采集」。有可用采集器时直接连接。尚未安装时，便携版会询问是否安装并切换。选择「否」可继续使用基础模式。
+2. 同意后按向导操作。若提示迁移，可导入同目录的便携设置及其登录启动项。已有安装版配置不会被覆盖。安装完成后会切到安装版。
+3. 确认安装增强组件，再用当前账户确认 UAC。不能改用另一个管理员账户授权。授权取消后基础功能仍可用。增强组件位于 Program Files，通过当前账户专属的按需计划任务运行，通常只需安装时授权。
+4. 若提示缺少 PawnIO、未运行或状态不明，可选「否」继续，或访问[官网](https://pawnio.eu/)了解签名驱动。程序不会自动安装、启动或卸载驱动。即使驱动正常，也无法保证每项硬件都能提供读数。
+5. 等待数秒预热。关闭开关会停止请求数据，保留组件。若持续显示「请检查增强组件」，可关闭再重新开启以检查安装。遇到任务或权限异常时，请勿手动放宽安全设置。
 
 ## 常见情况
 
@@ -50,7 +42,8 @@ Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
 
 ## 更新、移除与个人数据
 
-- **更新**前关闭登录启动并退出，备份便携目录。升级增强采集器时用旧版 EnhancedSetup.exe 确认移除，再用新版启用。只替换卡片不会更新采集器。将备份的 Glass.ini、Glass.ini.gpu、Glass.ini.mode 和 Glass.ini.language 按需复制到新目录，再重新开启登录启动。
-- **安装或移除中断**后，先退出卡片并等待采集器停止。重新运行 v0.3.4 的 EnhancedSetup.exe，确认移除已核实的残留目录或任务，再运行一次即可安装。若安全检查未通过，请勿手动放宽权限。[已知限制](Limitations.md)
-- **卸载**时先关闭登录启动并退出，等待采集器结束。如安装过增强组件，运行原 EnhancedSetup.exe，确认提示为移除并授权。确认不再需要设置后再删除便携目录。驱动和个人设置不会被安装器删除。
-- 便携包把设置写在程序目录。没有 portable.flag 时使用 `%LocalAppData%\GlassMonitor`。配置可能包含显示器名称和显卡标识，反馈问题时请先脱敏。
+- **获取更新**会显示版本，经确认后用浏览器打开发行页。下载并校验新版后先退出卡片。安装版直接运行新版 Install.exe，保留设置。检测到兼容的旧采集器时可另行授权更新。
+- **便携更新**请保留原路径和 Glass.ini、Glass.ini.gpu、Glass.ini.mode、Glass.ini.language，使用新包中的完整文件。若更换目录，先关闭登录启动，迁移后再开启。旧版用户也可将四份配置放在新包解压目录后运行 Install.exe，按提示导入。登录项只在原目标与同目录程序相符时迁移。
+- **安装版卸载**先退出卡片，在 Windows 设置 → 应用 → 已安装的应用中卸载 Glass Monitor。若存在共享采集器，确认移除及 UAC 后才会继续，其他便携副本也将失去增强读数。可选择保留或删除安装版设置。仅清理指向安装版的登录启动项。
+- **纯便携卸载**关闭登录启动并退出，再删除解压目录。安装版不会删除下载文件或便携副本。旧版独立采集器仍可用原版本的 EnhancedSetup.exe 移除。
+- 安装版配置位于 `%LocalAppData%\GlassMonitor`。反馈问题前请遮盖设备标识和个人路径。详见[已知限制](Limitations.md)。

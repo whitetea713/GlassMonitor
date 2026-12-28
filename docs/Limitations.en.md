@@ -1,12 +1,12 @@
-# Known limitations in v0.3.4
+# Known limitations in v0.4.0
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 
 ## Test coverage
 
-The physical test system ran Windows 11 x64 with a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. Local tests covered installation, removal, cleanup of a leftover folder or task, and recovery after a host restart. The last clean hosted Windows test covered [v0.3.3](https://github.com/whitetea713/GlassMonitor/actions/runs/52164087670). Clean-system verification and a continuous 24-hour test are still outstanding for v0.3.4.
+Local Windows 11 x64 testing covered installation, the Start shortcut, reinstall, uninstall registration and updating an existing v0.3.4 host. The test system has a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. A hosted runner cannot validate interactive UAC or physical hardware coverage.
 
-AMD hardware, other motherboards, multiple discrete GPUs, laptop battery life, sleep and resume, mixed-DPI dragging and AR display hot-plugging need more testing. Multiple processor groups were tested with simulated data. CPU usage across groups is unavailable if any logical processor lacks a valid reading.
+A continuous 24-hour run, AMD hardware, other motherboards, multiple discrete GPUs, laptop battery life, sleep and resume, mixed-DPI dragging and AR display hot-plugging need more testing. Multiple processor groups were tested with simulated data. CPU usage across groups is unavailable if any logical processor lacks a valid reading.
 
 ## Installation
 

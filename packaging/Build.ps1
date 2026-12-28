@@ -12,21 +12,18 @@ try {
     $version = (Get-Item $app).VersionInfo.ProductVersion
     $prefix = "GlassMonitor-$version-win-x64"
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    function Publish-Bundle([string]$edition) {
-        $dir = "$stage\$edition"
-        Copy-Item -LiteralPath $app -Destination $dir
-        Copy-Item LICENSE,PRIVACY.md -Destination $dir
-        New-Item -ItemType File -Path "$dir\portable.flag" | Out-Null
-        Copy-Item -LiteralPath "packaging\$edition.md" -Destination "$dir\README.md"
-        [IO.Compression.ZipFile]::CreateFromDirectory($dir, "$out\$prefix-$edition.zip")
-    }
-    New-Item -ItemType Directory -Path "$stage\Basic" | Out-Null
-    Publish-Bundle Basic
+    $dir = (New-Item -ItemType Directory -Path "$stage\Unified").FullName
+    Copy-Item -LiteralPath $app -Destination $dir
+    Copy-Item LICENSE,PRIVACY.md -Destination $dir
+    New-Item -ItemType File -Path "$dir\portable.flag" | Out-Null
     if (!$BasicOnly) {
-        $bundle = "$stage\Enhanced"
+        $bundle = (New-Item -ItemType Directory -Path "$stage\Installed").FullName
+        Copy-Item -LiteralPath $app -Destination $bundle
+        Copy-Item LICENSE,PRIVACY.md -Destination $bundle
+        Copy-Item packaging\Unified.md "$bundle\README.md"
+        Copy-Item packaging\Unified.md "$dir\README.md"
         $licenses = "$bundle\licenses"
         New-Item -ItemType Directory -Path $licenses | Out-Null
-        New-Item -ItemType File -Path "$bundle\enhanced.flag" | Out-Null
         (Get-Content THIRD-PARTY-NOTICES.md -Raw -Encoding utf8).Replace('src/SensorHost/dependencies.json','licenses/dependencies.json') | Set-Content "$bundle\THIRD-PARTY-NOTICES.md" -Encoding utf8
         Copy-Item packaging\third-party\* $licenses -Recurse
         Copy-Item src\SensorHost\dependencies.json $licenses
@@ -55,14 +52,43 @@ try {
         $resources = foreach ($file in $payload) { "/resource:$stage\host\$file,payload.$file" }
         & "$fx\csc.exe" /nologo /platform:x64 /target:winexe /r:Microsoft.CSharp.dll,System.Windows.Forms.dll,System.Drawing.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$bundle\EnhancedSetup.exe" @resources packaging\Setup.cs packaging\Deployment.cs src\Shared\HostInstallation.cs src\Shared\UiLanguage.cs src\GlassMonitor\LocalizedDialog.cs
         if ($LASTEXITCODE) { throw 'Installer build failed' }
-        Publish-Bundle Enhanced
+        function Build-ReleaseClient([string]$target, [string]$companion) {
+            $digest = Join-Path $stage 'companion.txt'
+            (Get-FileHash -LiteralPath $companion).Hash | Set-Content -LiteralPath $digest -Encoding ascii
+            & "$fx\MSBuild.exe" src\GlassMonitor\GlassMonitor.csproj /nologo /v:minimal /t:Rebuild /p:Configuration=Release /p:Platform=x64 "/p:CompanionHash=$digest"
+            if ($LASTEXITCODE) { throw 'Client build failed' }
+            Copy-Item -LiteralPath $app -Destination $target -Force
+        }
+        Build-ReleaseClient $bundle "$bundle\EnhancedSetup.exe"
+        $tool = "$stage\compiler"
+        $archive = "$stage\compiler.zip"
+        $cache = "src\SensorHost\obj\packages\tools.innosetup.7.1.1.nupkg"
+        if (!(Test-Path $cache)) {
+            Invoke-WebRequest 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg' -OutFile $archive -UseBasicParsing
+        } else { Copy-Item $cache $archive }
+        if ((Get-FileHash $archive).Hash -ne '116CC1548C861F2F9BB9AEF9B3017ED834E49804B6435853A8B6BA2E8F76BA67') {
+            throw 'Unexpected Inno Setup compiler package'
+        }
+        if (!(Test-Path $cache)) { Copy-Item $archive $cache }
+        [IO.Compression.ZipFile]::ExtractToDirectory($archive, $tool)
+        Copy-Item "$tool\tools\license.txt" "$licenses\InnoSetup-LICENSE.txt"
+        $compiler = "$tool\tools\ISCC.exe"
+        & $compiler --quiet "--define=Bundle=$bundle" "--output-dir=$dir" packaging\GlassMonitor.iss
+        if ($LASTEXITCODE) { throw 'Setup build failed' }
+        Build-ReleaseClient $dir "$dir\Install.exe"
+        Copy-Item "$bundle\THIRD-PARTY-NOTICES.md" $dir
+        Copy-Item $licenses $dir -Recurse
         if ($PrepareAcceptance) {
             $check = (New-Item -ItemType Directory -Path "$stage\test").FullName
+            & $compiler --quiet --define=Acceptance "--define=Bundle=$bundle" "--output-dir=$check" packaging\GlassMonitor.iss
+            if ($LASTEXITCODE) { throw 'Test setup build failed' }
             New-Item -ItemType File -Path "$check\enhanced.flag" | Out-Null
             & "$fx\csc.exe" /nologo /platform:x64 /target:exe /define:ACCEPTANCE /r:Microsoft.CSharp.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$check\DeploymentAcceptance.exe" @resources tests\DeploymentAcceptance.cs packaging\Deployment.cs src\Shared\*.cs src\GlassMonitor\EnhancedClient.cs
             if ($LASTEXITCODE) { throw 'Acceptance test build failed' }
         }
     }
+    if ($BasicOnly) { $prefix += '-dev' }
+    [IO.Compression.ZipFile]::CreateFromDirectory($dir, "$out\$prefix.zip")
     Get-ChildItem $out -Filter *.zip | ForEach-Object {
         (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
     } | Set-Content "$out\SHA256SUMS.txt" -Encoding ascii

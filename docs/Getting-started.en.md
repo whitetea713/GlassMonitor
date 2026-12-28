@@ -1,31 +1,29 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.0](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.0)
 
-Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11. Start in basic mode to see what your hardware reports.
+Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
 
 ## 1. Verify the download
 
-Under **Assets**, download one ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/SHA256SUMS.txt). The automatically generated Source code archives are for development.
-
-Open PowerShell in the download folder and run the line matching your ZIP.
+Under **Assets** download GlassMonitor-0.4.0-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.0/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.3.4-win-x64-Basic.zip -Algorithm SHA256
-Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.0-win-x64.zip -Algorithm SHA256
 ```
 
-Compare the full hash with the line for that filename, ignoring case. Stop if they differ. The release is unsigned. Checksums help detect damaged files but cannot establish publisher identity.
+Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.
 
 ## 2. Open the widget
 
-Extract **all files** to a permanent folder only you can write to. Keep portable.flag in place. Run **GlassMonitor.exe** as a normal user. The widget appears at the top right of your primary screen. History fills in as samples arrive. You can use either ZIP without running the installer.
+Extract everything into a private writable folder. Choose one entry point.
+
+- **Install.exe** installs for your account and adds a Start shortcut without elevation. Launch at Login is off by default.
+- **GlassMonitor.exe** runs portably. Keep portable.flag. Portable startup does not install a host, shortcut or uninstall entry.
 
 Drag with the left mouse button. Right-click the widget to open the menu, then left-click to choose. Switches leave the menu open. Click outside to dismiss it.
 
 **Language** changes the interface immediately. System Default follows the Windows display language at startup. Simplified Chinese displays Chinese. English and all unsupported languages use English. To switch from Chinese, choose **语言 → English**.
-
-The installer uses the preference saved by the widget in the same folder. To change it before installation, open GlassMonitor.exe there, select a language, quit and then start EnhancedSetup.exe. A separate portable folder has its own settings. Windows controls the language of UAC prompts.
 
 | Menu item | Action |
 | --- | --- |
@@ -35,16 +33,16 @@ The installer uses the preference saved by the widget in the same folder. To cha
 | GPU → Automatic | Choose automatically or pick an adapter by name |
 | Enhanced Sensors | Connect to the optional sensor host |
 | Language | System Default, 简体中文 or English |
-| Quit Glass Monitor | Quit. Run GlassMonitor.exe again to reopen |
+| Get Updates | Show the version and ask before opening GitHub |
+| Quit Glass Monitor | Reopen from Start or your portable folder |
 
 ## 3. Optional enhanced sensors
 
-Skip this section if the basic readings are enough. The installer creates a protected folder under Program Files and a per-account elevated task that runs on demand. All copies under the same account share the component. It does not install a driver.
-
-1. Quit the widget. Extract the Enhanced ZIP to a separate, trusted folder. Keep it for removal.
-2. Run **EnhancedSetup.exe**. Choose **Yes** to enable Enhanced Sensors and approve UAC with the same account. If asked to remove the sensor host, it found an existing installation or a leftover task or folder. Cancel and check the installed version before proceeding. A different administrator account cannot approve on your behalf.
-3. Open the widget normally and check **Enhanced Sensors**. With no saved preference, the Enhanced folder connects to an installed host automatically. A Basic folder can use it by switching the option on. A saved setting takes priority.
-4. Allow a few seconds for initialization. Turning the switch off stops requesting data but leaves the component installed.
+1. Turn on **Enhanced Sensors** in the widget menu. An existing usable host connects directly. If one is missing, the portable copy asks before switching to an installed copy. Choose No to stay portable.
+2. Follow setup. If prompted, import the adjacent portable settings and its matching login entry. Existing installed preferences take priority. The guided flow switches to the installed copy.
+3. Approve the optional host and UAC under the same account. Another administrator account cannot approve on your behalf. Cancellation leaves basic readings available. The host lives in Program Files and uses an on-demand task shared across copies under your account.
+4. If PawnIO is missing, stopped or cannot be checked, choose No to keep using the widget without it, or visit the [official website](https://pawnio.eu/) to learn about the signed driver. The app does not install, start or remove drivers. Even with a driver, readings depend on the hardware.
+5. Allow a few seconds for initialization. Turning the switch off stops requests without removing the host.
 
 ## Troubleshooting
 
@@ -57,10 +55,9 @@ Skip this section if the basic readings are enough. The installer creates a prot
 
 ## Upgrade or remove
 
-Turn off startup at sign-in and quit first. Back up the portable folder. To upgrade an installed sensor host, wait for it to exit, use the old EnhancedSetup.exe to confirm removal, then use the new installer to enable it. Updating the widget alone leaves the host unchanged.
+- **Installed update** · Choose Get Updates, confirm to open GitHub and verify the new package. Quit before running the new Install.exe. It keeps settings and can offer a separate update for a compatible older host.
+- **Portable update** · Quit and replace the package files in the same location, keeping Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language. Disable Launch at Login before moving folders. To migrate an older version, put those files beside the new Install.exe before installing. Only a startup entry pointing at the adjacent portable executable can be migrated.
+- **Installed removal** · Quit and select Glass Monitor under Windows Settings → Apps → Installed apps → Uninstall. If a shared host is present, removal needs confirmation and UAC. Other portable copies lose access to that host. Choose whether to keep installed settings. Only a login entry pointing at the installed widget is removed.
+- **Portable removal** · Disable Launch at Login, quit and delete the extracted folder. Installed copies do not remove downloaded or portable files. Legacy standalone hosts can also be removed with their original EnhancedSetup.exe.
 
-If setup was interrupted, quit the widget and wait for the host to stop. Run the v0.3.4 installer to remove a verified leftover folder or task. Then run it again to install. Stop if the safety checks fail.
-
-To migrate preferences, copy Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language if present into the new portable folder before starting it. Re-enable startup if desired. These files may contain monitor names and GPU identifiers. Redact them before sharing a report.
-
-To uninstall, follow the removal step above if you installed the host. Delete the portable folder only after saving any settings you want to keep. The installer leaves personal settings and drivers in place.
+Installed preferences live in `%LocalAppData%\GlassMonitor`. Redact hardware IDs and user paths before sharing diagnostics.

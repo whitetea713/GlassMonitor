@@ -4,13 +4,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
+using System.Threading;
 using Host = GlassMonitor.HostInstallation;
 
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.3.4.0")]
-[assembly: AssemblyFileVersion("0.3.4.0")]
-[assembly: AssemblyInformationalVersion("0.3.4")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyInformationalVersion("0.4.0")]
 
 namespace GlassMonitor
 {
@@ -51,19 +52,44 @@ namespace GlassMonitor
                 if ((args.Length == 2 || args.Length == 3) && args[1] == Host.Sid)
                 {
                     if (args[0] == "--install") Deployment.Install();
+                    else if (args[0] == "--update") Deployment.Update();
+                    else if (args[0] == "--repair") { Deployment.Remove(); Deployment.Install(); }
                     else if (args[0] == "--remove") Deployment.Remove();
                     else return 2;
                     return 0;
                 }
-                if (args.Length != 0)
+                bool enable = args.Length == 2 && args[0] == "--enable" &&
+                    (args[1] == UiLanguage.Chinese || args[1] == UiLanguage.English);
+                bool update = args.Length == 1 && args[0] == "--offer-update";
+                bool uninstall = args.Length == 1 && args[0] == "--uninstall-host";
+                if (!enable && !update && !uninstall && args.Length != 0)
                     throw new DeploymentError("请使用当前登录账户授权，不支持切换到其他管理员账户。",
                         "Approve with the current account. Using a different administrator account is not supported.");
 
-                UiLanguage.Load(Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini"));
-                bool remove = Deployment.HasInstallation();
-                if (!LocalizedDialog.Show(Prompt(remove), Title, true)) return 0;
+                if (enable) UiLanguage.Select(args[1]);
+                else UiLanguage.Load(Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini"));
+                bool present = Deployment.HasInstallation();
+                if (enable && Host.Available()) return 0;
+                if (uninstall && !present) return 0;
+                if (update && (!Host.Available() || AssemblyName.GetAssemblyName(Host.Image).Version >=
+                    Assembly.GetExecutingAssembly().GetName().Version)) return 0;
+                bool remove = uninstall || (args.Length == 0 && present);
+                string action = update ? "--update" : remove ? "--remove" : present ? "--repair" : "--install";
+                string prompt = update ? UiLanguage.Text("同时更新已安装的增强采集器？需一次管理员授权。取消会保留原采集器。",
+                    "Also update the existing sensor host? Requires elevation. Decline to keep the current host.") :
+                    uninstall ? UiLanguage.Text("同时移除此账户共享的增强采集器和任务？其他便携副本也将失去增强读数。选择“否”取消卸载。驱动不受影响。",
+                    "Remove the shared sensor host and task for this account? Other portable copies will lose enhanced readings. No cancels uninstall. Drivers are kept.") :
+                    action == "--repair" ? UiLanguage.Text("增强组件不完整或任务不可用。验证后移除并重新安装？需要当前账户授权，不修改驱动。",
+                    "The sensor host is incomplete or unavailable. Validate, remove and reinstall it with this account? Drivers will be left alone.") : Prompt(remove);
+                if (!LocalizedDialog.Show(prompt, Title, true)) return enable || uninstall ? 1 : 0;
+                if (update || remove)
+                    for (int i = 0; i < 15 && File.Exists(Host.Image); i++)
+                    {
+                        try { using (File.Open(Host.Image, FileMode.Open, FileAccess.Read, FileShare.None)) break; }
+                        catch (IOException) { Thread.Sleep(500); }
+                    }
                 var request = new ProcessStartInfo(Assembly.GetExecutingAssembly().Location,
-                    (remove ? "--remove " : "--install ") + Host.Sid + " " +
+                    action + " " + Host.Sid + " " +
                     (UiLanguage.IsChinese ? UiLanguage.Chinese : UiLanguage.English))
                 {
                     Verb = "runas", UseShellExecute = true, WorkingDirectory = Environment.SystemDirectory
@@ -74,7 +100,7 @@ namespace GlassMonitor
                     child.WaitForExit();
                     if (child.ExitCode != 0) return child.ExitCode;
                 }
-                LocalizedDialog.Show(Success(remove), Title);
+                if (args.Length == 0) LocalizedDialog.Show(Success(remove), Title);
                 return 0;
             }
             catch (DeploymentError e)

@@ -234,8 +234,7 @@ namespace GlassMonitor
             var next = enable ? EnhancedClient.Open(true) : null;
             if (enable && next == null)
             {
-                LocalizedDialog.Show(UiLanguage.Text("请先从可信的完整包运行 EnhancedSetup.exe，确认启用后再打开此开关。当前仍为基础模式。",
-                    "Run EnhancedSetup.exe from a trusted Enhanced package first, then turn on Enhanced Sensors. Basic mode is still active."));
+                LocalizedDialog.Show(UiLanguage.Text("增强组件暂时不可用，仍在使用基础模式。", "Enhanced Sensors is unavailable. Basic mode is still active."));
                 return;
             }
             try { WriteSetting(pref + ".mode", enable ? "enhanced" : "basic"); }

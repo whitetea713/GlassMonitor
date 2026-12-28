@@ -179,6 +179,47 @@ namespace GlassMonitor
             }
         }
 
+        // This release changes the host version only. Never swap a partial set of new dependencies.
+        static bool SamePayload(string file)
+        {
+            using (var hash = System.Security.Cryptography.SHA256.Create())
+            using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload." + file))
+            using (var dst = File.OpenRead(Path.Combine(Host.Folder, file)))
+                return Convert.ToBase64String(hash.ComputeHash(src)) == Convert.ToBase64String(hash.ComputeHash(dst));
+        }
+
+        public static void Update()
+        {
+            CheckUser();
+            var dir = new DirectoryInfo(Host.Folder);
+            dynamic task = Host.Scheduler().GetFolder("\\").GetTask(Host.Name);
+            if (!Protected(dir) || !ProtectedTask((string)task.GetSecurityDescriptor(5)) ||
+                !Host.MatchesDefinition(task.Definition) || (int)task.State != 3)
+                throw new DeploymentError("请退出卡片并检查增强组件后重试。", "Quit the widget and check the sensor host before retrying.");
+            var files = Payload();
+            foreach (var item in dir.GetFileSystemInfos())
+                if ((item.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0 ||
+                    Array.IndexOf(files, item.Name) < 0)
+                    throw new DeploymentError("发现其他文件，已停止。", "Unexpected files were found. Update stopped.");
+            foreach (string file in files)
+                if (file != "SensorHost.exe" && !SamePayload(file))
+                    throw new DeploymentError("组件版本不兼容，请先用原安装器移除增强组件。", "Incompatible files. Remove the previous sensor host with its original setup first.");
+            var old = AssemblyName.GetAssemblyName(Host.Image);
+            if (old.Name != "SensorHost" || old.Version >= Assembly.GetExecutingAssembly().GetName().Version)
+                throw new DeploymentError("原组件版本不匹配。", "Unexpected sensor host version.");
+            string temp = Path.Combine(Host.Folder, Guid.NewGuid().ToString("N") + ".tmp");
+            using (var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.SensorHost.exe"))
+            {
+                try
+                {
+                    using (var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                        src.CopyTo(output);
+                    File.Replace(temp, Host.Image, null);
+                }
+                finally { if (File.Exists(temp)) File.Delete(temp); }
+            }
+        }
+
         public static void Remove()
         {
             CheckUser();

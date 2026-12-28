@@ -8,7 +8,8 @@ Copy-Item -LiteralPath "$src\bin\Release\GlassMonitor.exe" -Destination $folder
 New-Item -ItemType File -Path "$folder\portable.flag" | Out-Null
 if ($Replay) { Copy-Item -LiteralPath $Replay -Destination "$folder\sample.bin" }
 $files = Get-ChildItem $src -File -Filter '*.cs'
-if ($files | Select-String -Pattern 'PawnIO|schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Process\.Start') {
+if (($files | Select-String -Pattern 'schtasks|GlassCpu_Package|CpuReader|LibreHardwareMonitor|MemoryMappedFile|Verb\s*=\s*"runas"') -or
+    ($files | Where-Object Name -notin 'Installation.cs','App.cs' | Select-String -Pattern 'PawnIO|Process\.Start')) {
     throw 'Unexpected hardware or helper dependency in the basic build.'
 }
 & "$fx\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\ReadingsTest.exe" "$PSScriptRoot\ReadingsTest.cs" "$src\..\Shared\Readings.cs" "$src\Adapters.cs" "$src\Nvml.cs" "$src\GpuAccess.cs" "$src\GpuSelection.cs" "$src\..\Shared\UiLanguage.cs"

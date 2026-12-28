@@ -57,6 +57,17 @@ namespace GlassMonitor
                    (string)action.WorkingDirectory == Folder && (string)action.Arguments == Arguments;
         }
 
+        internal static bool Available()
+        {
+            if (!File.Exists(Image)) return false;
+            try
+            {
+                dynamic task = Scheduler().GetFolder("\\").GetTask(Name);
+                return (bool)task.Enabled && MatchesDefinition(task.Definition);
+            }
+            catch (Exception e) { Trace.WriteLine(e.Message); return false; }
+        }
+
         public static void RequestStart()
         {
             dynamic task = Scheduler().GetFolder("\\").GetTask(Name);

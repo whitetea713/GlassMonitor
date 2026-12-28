@@ -1,5 +1,13 @@
 ﻿# 更新日志
 
+## 0.4.0 · Windows x64
+
+- 下载统一为一个 ZIP。运行 GlassMonitor.exe 可直接便携使用，Install.exe 提供按用户安装、开始菜单、覆盖更新和 Windows 卸载入口。
+- 从右键菜单开启增强采集时检查组件并引导安装。提示 PawnIO 缺失、未运行或状态未知，不自动处理驱动。
+- 新增手动获取更新入口。安装和移除时支持处理配置及匹配的登录启动项。保持原有监控指标、布局和 v1 采集协议。
+
+One ZIP supports portable use and per-user installation. The widget now guides sensor setup, reports PawnIO status and links to updates on request. Start and Windows uninstall entries are included for installed copies.
+
 ## 0.3.4 · Windows x64
 
 - 修复动态高度下的位置恢复、GPU 无效状态误判和多处理器组总负载计算。容量单位统一为 GiB。

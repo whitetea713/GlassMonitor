@@ -35,6 +35,7 @@
   <ItemGroup>
     <Reference Include="System" />
     <Reference Include="System.Core" />
+    <Reference Include="System.ServiceProcess" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="Microsoft.CSharp" />
@@ -92,6 +93,7 @@
     <Compile Include="..\Shared\Readings.cs"><Link>Shared\Readings.cs</Link></Compile>
     <Compile Include="..\Shared\SensorProtocol.cs"><Link>Shared\SensorProtocol.cs</Link></Compile>
     <Compile Include="..\Shared\SensorReader.cs"><Link>Shared\SensorReader.cs</Link></Compile>
+    <Compile Include="Installation.cs" />
     <Compile Include="Settings.cs" />
     <Compile Include="LocalizedDialog.cs" />
     <Compile Include="..\Shared\UiLanguage.cs"><Link>Shared\UiLanguage.cs</Link></Compile>
@@ -99,6 +101,9 @@
     <Compile Include="WidgetRenderer.cs" />
     <Compile Include="WidgetWindow.cs" />
     <None Include="Glass.manifest" />
+    <EmbeddedResource Include="$(CompanionHash)" Condition="'$(CompanionHash)' != ''">
+      <LogicalName>GlassMonitor.Companion</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
