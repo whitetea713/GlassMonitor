@@ -7,7 +7,7 @@
     .\packaging\Build.ps1
     .\tests\Package.ps1 -Release <构建输出的 release 目录>
 
-每次创建独立的 artifacts 子目录。release 包含两个 ZIP 和 SHA256SUMS.txt。应从可信渠道核对哈希。哈希只用于校验字节，不能证明发布者身份。本次发行版没有签名，未接入自动更新。正式分发前应签署采集器、主程序和安装工具，再生成最终归档及哈希。
+每次创建独立的 artifacts 子目录。release 包含两个 ZIP 和 SHA256SUMS.txt。应从可信渠道核对哈希。哈希只用于校验字节，不能证明发布者身份。本次发行版没有签名，未接入自动更新。v0.3.4 按未签名版本分发。将来启用签名时，应先签署采集器、主程序和安装工具，再生成最终归档及哈希。
 
 - Basic 含卡片、portable.flag、说明、LICENSE 和 PRIVACY.md。直接运行，无需安装或管理员权限。
 - Enhanced 使用同一普通权限客户端，另含 enhanced.flag、EnhancedSetup.exe、第三方声明和许可。安装器嵌入独立的无控制台 SensorHost.exe 及经过校验的 13 个 DLL。未安装时以基础模式运行。标记文件只表明该目录允许使用已安装组件，不代表已经授权。

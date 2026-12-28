@@ -10,7 +10,7 @@
 | :---: | :---: |
 | ![单色卡片显示 CPU 和 GPU 曲线、逻辑处理器负载与内存圆环](docs/images/idle.png) | ![悬停后的彩色卡片，包含温度、功耗、电压与风扇读数](docs/images/hover.png) |
 
-*截图来自 Windows 11 的增强模式。不同硬件提供的读数不同。*
+*截图来自 Windows 11 的增强模式。图中为早期版本，v0.3.4 已将内存和显存单位从 GB 更正为 GiB。可用读数取决于硬件。*
 
 ## 第一次使用
 
@@ -22,6 +22,8 @@
 | 还想读取 CPU 温度、功耗、核心电压、主板风扇等硬件传感器 | [Enhanced.zip](https://github.com/whitetea713/GlassMonitor/releases/download/v0.3.4/GlassMonitor-0.3.4-win-x64-Enhanced.zip)，内含相同卡片及可选安装工具 |
 
 **两个包只选一个。** 增强组件需同一账户确认 UAC，创建按需任务。不会安装驱动。缺少传感器、权限或兼容驱动时，部分读数会留空。当前版本未签名，请从本仓库下载。
+
+**验证范围**　v0.3.4 已在 Windows 11 x64 的 Intel 混合架构、Intel 核显与 NVIDIA 独显组合上测试。AMD、笔记本续航、多独显、真实多处理器组和混合缩放跨屏仍需更多实测。[查看限制和未验证场景](docs/Limitations.md)
 
 ## 桌面操作
 

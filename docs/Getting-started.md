@@ -33,7 +33,7 @@ Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
 只需要 CPU、GPU 负载和内存时可跳过。两个 ZIP 的主程序相同。已使用基础包的用户可先退出卡片，将 Enhanced 解压到独立干净目录，仅用它安装组件，再回到原卡片打开「增强采集」。保留 Enhanced 目录供卸载使用。
 
 1. 从卡片菜单选择「退出小组件」。确保当前账户本身可以提升为管理员，不支持改用其他账户授权。
-2. 运行 Enhanced 目录的 **EnhancedSetup.exe**。确认提示为启用，再确认 Windows 授权。若提示移除，表示已检测到已有安装，请先取消并核对版本。
+2. 运行 Enhanced 目录的 **EnhancedSetup.exe**。确认提示为启用，再确认 Windows 授权。若提示移除，说明存在已安装组件或中断后的残留，请先取消并核对。
 3. 正常打开 GlassMonitor.exe，右键检查「增强采集」。未设置偏好时，增强包会尝试连接已安装的组件；基础包需手动开启。已保存的选择优先。
 4. 等待数秒预热。没有可用数据的项目可能显示横线或隐藏。该组件不安装 PawnIO 驱动。硬件支持、驱动、供电策略、其他监控软件都会影响读数。
 
@@ -51,5 +51,6 @@ Get-FileHash .\GlassMonitor-0.3.4-win-x64-Enhanced.zip -Algorithm SHA256
 ## 更新、移除与个人数据
 
 - **更新**前关闭登录启动并退出，备份便携目录。升级增强采集器时用旧版 EnhancedSetup.exe 确认移除，再用新版启用。只替换卡片不会更新采集器。将备份的 Glass.ini、Glass.ini.gpu、Glass.ini.mode 和 Glass.ini.language 按需复制到新目录，再重新开启登录启动。
+- **安装或移除中断**后，先退出卡片并等待采集器停止。重新运行 v0.3.4 的 EnhancedSetup.exe，确认移除已核实的残留目录或任务，再运行一次即可安装。若安全检查未通过，请勿手动放宽权限。[已知限制](Limitations.md)
 - **卸载**时先关闭登录启动并退出，等待采集器结束。如安装过增强组件，运行原 EnhancedSetup.exe，确认提示为移除并授权。确认不再需要设置后再删除便携目录。驱动和个人设置不会被安装器删除。
 - 便携包把设置写在程序目录。没有 portable.flag 时使用 `%LocalAppData%\GlassMonitor`。配置可能包含显示器名称和显卡标识，反馈问题时请先脱敏。

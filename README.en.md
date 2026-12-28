@@ -4,13 +4,13 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[Download v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4) · [First run](docs/Getting-started.en.md) · [Changelog (中文)](CHANGELOG.md)
+[Download v0.3.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.3.4) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
 | ![Monochrome widget with CPU and GPU graphs and memory rings](docs/images/idle.png) | ![Color view with temperatures, power, voltage and fan speeds](docs/images/hover.png) |
 
-*Captured in enhanced mode on Windows 11. Available readings depend on your hardware. The widget and installer support English and Simplified Chinese.*
+*Captured in enhanced mode on Windows 11 with an earlier build. Version 0.3.4 labels RAM and GPU memory in GiB instead of GB. Available readings depend on your hardware. The widget and installer support English and Simplified Chinese.*
 
 ## Get started
 
@@ -23,6 +23,8 @@ Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/down
 
 **Choose one archive.** Enhanced setup requires elevation under your own account and creates an on-demand task. It installs no driver. Some values may be unavailable without compatible hardware or drivers. This release is unsigned. Download it from this repository.
 
+**Test coverage** · v0.3.4 was tested on Windows 11 x64 with a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. AMD systems, laptop battery life, multiple discrete GPUs, multiple processor groups and mixed-DPI displays need more hardware testing. [See test coverage and limitations](docs/Limitations.en.md).
+
 ## Desktop controls
 
 ![English context menu with automatic GPU selection and two graphics adapters](docs/images/menu.en.png)
@@ -33,12 +35,12 @@ Start with [Basic.zip](https://github.com/whitetea713/GlassMonitor/releases/down
 - **Language** switches between System Default, 简体中文 and English immediately. The default follows the Windows display language, falling back to English for unsupported languages.
 - **Quit Glass Monitor** quits the widget. Run GlassMonitor.exe again to reopen it. Turn off startup at sign-in before moving the folder.
 
-See the [English setup and removal guide](docs/Getting-started.en.md) for language settings, upgrade instructions and troubleshooting. Testing has focused on Windows 11 x64 with Intel and NVIDIA hardware. Other configurations have less coverage.
+See the [English setup and removal guide](docs/Getting-started.en.md) for language settings, upgrade instructions and troubleshooting.
 
 ## Build and privacy
 
 Run `build.cmd basic` from the repository root on Windows 11 x64 for an offline client build. Use `build.cmd` for the full build. It downloads and verifies pinned NuGet packages on the first run. [Development notes (中文)](docs/Development.md)
 
-Glass Monitor does not upload monitoring data. Portable settings may contain display and GPU identifiers. Avoid sharing your working directory. [Privacy (中文)](PRIVACY.md) · [Security (中文)](SECURITY.md)
+Glass Monitor does not upload monitoring data. Portable settings may contain display and GPU identifiers. Avoid sharing your working directory. [Privacy](PRIVACY.md#privacy-and-local-data) · [Security](SECURITY.md#security-notes)
 
 Original project code is licensed under [MPL-2.0](LICENSE). [Third-party components](THIRD-PARTY-NOTICES.md) retain their own licenses and attribution.

@@ -42,11 +42,13 @@ The installer uses the preference saved by the widget in the same folder. To cha
 Skip this section if the basic readings are enough. The installer creates a protected folder under Program Files and a per-account elevated task that runs on demand. All copies under the same account share the component. It does not install a driver.
 
 1. Quit the widget. Extract the Enhanced ZIP to a separate, trusted folder. Keep it for removal.
-2. Run **EnhancedSetup.exe**. Choose **Yes** to enable Enhanced Sensors and approve UAC with the same account. If asked to remove the sensor host, an installation already exists. Cancel and check the installed version before proceeding. A different administrator account cannot approve on your behalf.
+2. Run **EnhancedSetup.exe**. Choose **Yes** to enable Enhanced Sensors and approve UAC with the same account. If asked to remove the sensor host, it found an existing installation or a leftover task or folder. Cancel and check the installed version before proceeding. A different administrator account cannot approve on your behalf.
 3. Open the widget normally and check **Enhanced Sensors**. With no saved preference, the Enhanced folder connects to an installed host automatically. A Basic folder can use it by switching the option on. A saved setting takes priority.
 4. Allow a few seconds for initialization. Turning the switch off stops requesting data but leaves the component installed.
 
 ## Troubleshooting
+
+- **Check sensor host** — if the host has been offline for 20 seconds, check the installation and whether the task is enabled. Do not edit its action or relax permissions. [Known limitations](Limitations.en.md)
 
 - **No second window** — only one copy runs per session. Check other monitors or quit the previous copy.
 - **Missing temperatures or fan speeds** — some readings require compatible hardware, permissions and an existing driver. Values may be blank or hidden. A confirmed stopped fan can show 0 RPM.
@@ -56,6 +58,8 @@ Skip this section if the basic readings are enough. The installer creates a prot
 ## Upgrade or remove
 
 Turn off startup at sign-in and quit first. Back up the portable folder. To upgrade an installed sensor host, wait for it to exit, use the old EnhancedSetup.exe to confirm removal, then use the new installer to enable it. Updating the widget alone leaves the host unchanged.
+
+If setup was interrupted, quit the widget and wait for the host to stop. Run the v0.3.4 installer to remove a verified leftover folder or task. Then run it again to install. Stop if the safety checks fail.
 
 To migrate preferences, copy Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language if present into the new portable folder before starting it. Re-enable startup if desired. These files may contain monitor names and GPU identifiers. Redact them before sharing a report.
 
