@@ -13,4 +13,13 @@ if ($Elevate) { $params += 'elevate' }
 if ($Soak) { $params += 'soak' }
 & "$folder\HardwareTest.exe" @params
 if ($LASTEXITCODE) {throw 'Hardware test failed'}
+if (!$Probe) {
+    $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
+    $build = "$src\SensorHost\bin\Release"
+    Copy-Item "$build\*.dll","$build\SensorHost.exe" -Destination $folder
+    & "$fx\csc.exe" /nologo /platform:x64 /optimize+ "/r:$fx\netstandard.dll" "/r:$folder\HidSharp.dll" "/r:$folder\LibreHardwareMonitorLib.dll" "/out:$folder\HistoryTest.exe" "$PSScriptRoot\HistoryTest.cs"
+    if ($LASTEXITCODE) {throw 'History test build failed'}
+    & "$folder\HistoryTest.exe"
+    if ($LASTEXITCODE) {throw 'History test failed'}
+}
 if ($Probe) { Write-Output "Captured samples in $folder" }

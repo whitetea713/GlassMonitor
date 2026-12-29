@@ -92,6 +92,9 @@ namespace GlassMonitor
             else
             {
                 var anim = new System.Windows.Media.Animation.RectAnimation(b.fill.Rect, next, TimeSpan.FromMilliseconds(value > b.load ? 95 : 155));
+                // Limit background animation work on high-refresh displays.
+                if (!hover && !inMenu)
+                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(anim, 60);
                 anim.EasingFunction = new System.Windows.Media.Animation.QuadraticEase
                 {
                     EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut

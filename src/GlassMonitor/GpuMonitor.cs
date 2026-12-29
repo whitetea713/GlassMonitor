@@ -61,7 +61,8 @@ namespace GlassMonitor
                 shared = Add(@"\GPU Adapter Memory(*)\Shared Usage");
             }
 
-            void Values(IntPtr counter, Action<string, double> consume)
+            // The instance name is valid only during the synchronous callback.
+            void Values(IntPtr counter, Action<IntPtr, double> consume)
             {
                 if (counter == IntPtr.Zero)
                     return;
@@ -78,8 +79,9 @@ namespace GlassMonitor
                     {
                         var p = IntPtr.Add(buffer, 24 * i);
                         double value = BitConverter.Int64BitsToDouble(Marshal.ReadInt64(p, 16));
-                        if (Usable(Marshal.ReadInt32(p, 8), value))
-                            consume(Marshal.PtrToStringUni(Marshal.ReadIntPtr(p)), value);
+                        var instance = Marshal.ReadIntPtr(p);
+                        if (instance != IntPtr.Zero && Usable(Marshal.ReadInt32(p, 8), value))
+                            consume(instance, value);
                     }
                 }
                 finally
@@ -137,11 +139,28 @@ namespace GlassMonitor
                 }
 
                 var totals = new System.Collections.Generic.Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-                Values(engine, delegate (string name, double n)
+                // PDH returns many idle process/engine pairs. Keep one confirmed
+                // zero per awake adapter, never synthesize zero for missing data.
+                int waiting = awake;
+                Values(engine, delegate (IntPtr instance, double n)
                 {
+                    if (n == 0 && waiting == 0) return;
+                    string name = Marshal.PtrToStringUni(instance);
                     int i = name.IndexOf("luid_", StringComparison.OrdinalIgnoreCase);
                     if (i < 0)
                         return;
+                    if (n == 0)
+                    {
+                        foreach (var f in frames)
+                        {
+                            if (f.asleep || f.Usage.Valid) continue;
+                            string prefix = f.card.Counter + "_eng_";
+                            if (string.Compare(name, i, prefix, 0, prefix.Length, StringComparison.OrdinalIgnoreCase) != 0) continue;
+                            f.Usage = new Reading(0, Unit.Percent, Source.Pdh, utc);
+                            waiting--;
+                        }
+                        return;
+                    }
                     int end = name.IndexOf("_engtype_", StringComparison.OrdinalIgnoreCase);
                     string key = end > i ? name.Substring(i, end - i) : name.Substring(i);
                     double sum;
@@ -164,8 +183,9 @@ namespace GlassMonitor
             void ReadMemory(Frame[] frames, bool unified, DateTime utc)
             {
                 if (!Array.Exists(frames, f => !f.asleep && f.unified == unified)) return;
-                Values(unified ? shared : dedicated, delegate (string name, double n)
+                Values(unified ? shared : dedicated, delegate (IntPtr instance, double n)
                 {
+                    string name = Marshal.PtrToStringUni(instance);
                     foreach (var f in frames)
                         if (!f.asleep && f.unified == unified && name.Equals(f.card.Counter, StringComparison.OrdinalIgnoreCase))
                             f.Used = new Reading(n / 1073741824.0, Unit.GiB, Source.Pdh, utc);

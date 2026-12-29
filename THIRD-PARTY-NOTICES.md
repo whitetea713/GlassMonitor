@@ -1,4 +1,4 @@
-﻿# Glass Monitor 0.4.0 · SensorHost 第三方组件
+﻿# Glass Monitor 0.4.2 · SensorHost 第三方组件
 
 仅增强采集进程依赖下表组件。便携主程序 GlassMonitor.exe 可独立运行，无需这些包。本仓库不包含第三方二进制文件或 PawnIO 安装程序。
 

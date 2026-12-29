@@ -1,6 +1,6 @@
-﻿# SensorHost · 0.4.0 硬件采集与 v1 协议
+﻿# SensorHost · 0.4.2 硬件采集与 v1 协议
 
-升级 LibreHardwareMonitor 时，须验证 ResetMin 后未刷新通道的 Min 仍为空、真实刷新后重新出现。复测 AMD 温度来源歧义、主板冲突避让和独显休眠。System.Management 的锁定包保留供依赖及许可校验，运行时使用 Framework 自带程序集。
+采集器通过 HardwareAdded 和 SensorAdded 将本进程传感器的 ValuesTimeWindow 设为零，避免保留未使用的历史样本。桌面曲线独立维护，采集端仍使用当前值和最小值判断本轮是否刷新。升级 LibreHardwareMonitor 时，须验证 ResetMin 后未刷新通道的 Min 仍为空、真实刷新后重新出现。复测 AMD 温度来源歧义、主板冲突避让和独显休眠。System.Management 的锁定包保留供依赖及许可校验，运行时使用 Framework 自带程序集。
 
 SensorHost 是独立的 x64 进程，开发版保留控制台，可选安装包使用无控制台构建。受管模式由用户单独授权的任务启动，详见[部署说明](Deployment.md)。基础版默认不轮询，不启动子进程，不显示模拟值。两个项目按源码链接共享模型和协议，无需附带 Shared.dll。
 
@@ -12,6 +12,7 @@ SensorHost 是独立的 x64 进程，开发版保留控制台，可选安装包�
     & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\MSBuild.exe" src\SensorHost\SensorHost.csproj /t:Rebuild /p:Configuration=Release /p:Platform=x64
     .\tests\Protocol.ps1
     .\tests\Cpu.ps1
+    .\tests\Hardware.ps1
 
 - 目标框架固定为 .NET Framework 4.8，优先使用 v4.8 引用程序集，缺少开发包时沿用基础版的系统 Framework64 构建路径。
 - mscorlib、System、System.Core 的程序集版本均为 4.0.0.0。系统补丁版本由 Windows 管理。

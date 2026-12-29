@@ -31,7 +31,7 @@ namespace GlassMonitor
         void T(string s, double x, double y, double size, string color, bool bold = false, double align = 0)
         {
             var f = TextRun(s, size, color, bold);
-            d.DrawText(f, new Point(x - align * f.Width, y));
+            DrawRun(f, new Point(x - align * f.Width, y));
         }
 
         void Line(double x, double y, double xx, double yy, string c)
@@ -50,12 +50,38 @@ namespace GlassMonitor
         static readonly Typeface medium = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         readonly System.Collections.Generic.Dictionary<Tuple<string, double, string, bool>, FormattedText> runs = new System.Collections.Generic.Dictionary<Tuple<string, double, string, bool>, FormattedText>();
         double runDpi;
+        // FormattedText still formats glyphs on each DrawText. Reuse the actual
+        // drawing only at the same origin, bounded by the existing DPI cache.
+        readonly System.Collections.Generic.Dictionary<Tuple<FormattedText, Point>, DrawingGroup> glyphs =
+            new System.Collections.Generic.Dictionary<Tuple<FormattedText, Point>, DrawingGroup>();
+
+        void DrawRun(FormattedText text, Point origin)
+        {
+            if (Tint != 0 && Tint != 1)
+            {
+                d.DrawText(text, origin);
+                return;
+            }
+            var key = Tuple.Create(text, origin);
+            DrawingGroup group;
+            if (!glyphs.TryGetValue(key, out group))
+            {
+                group = new DrawingGroup();
+                using (var context = group.Open()) context.DrawText(text, origin);
+                group.Freeze();
+                if (glyphs.Count >= 192) glyphs.Clear();
+                glyphs[key] = group;
+            }
+            d.DrawDrawing(group);
+        }
+
         FormattedText TextRun(string value, double sz, string col, bool strong)
         {
             double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
             if (runDpi != dpi)
             {
                 runs.Clear();
+                glyphs.Clear();
                 runDpi = dpi;
             }
 
@@ -67,7 +93,10 @@ namespace GlassMonitor
             if (Tint == 0 || Tint == 1)
             {
                 if (runs.Count >= 128)
+                {
                     runs.Clear();
+                    glyphs.Clear();
+                }
                 runs[key] = text;
             }
 
@@ -79,8 +108,8 @@ namespace GlassMonitor
             var n = TextRun(value, size, col, true);
             var u = TextRun(suffix, small, unit, false);
             x -= (n.Width + gap + u.Width) * anchor;
-            d.DrawText(n, new Point(x, baseline - n.Baseline));
-            d.DrawText(u, new Point(x + n.Width + gap, baseline - u.Baseline));
+            DrawRun(n, new Point(x, baseline - n.Baseline));
+            DrawRun(u, new Point(x + n.Width + gap, baseline - u.Baseline));
         }
 
         void History(double[] data, string color, double y)

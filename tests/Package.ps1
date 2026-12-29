@@ -7,7 +7,7 @@ $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 $lines = @(Get-Content "$release\SHA256SUMS.txt")
 if ($lines.Count -ne 1) { throw 'Expected a single ZIP' }
-function Assert-ReleaseVersion([string]$path, [string]$version = '0.4.1') {
+function Assert-ReleaseVersion([string]$path, [string]$version = '0.4.2') {
     $info = (Get-Item -LiteralPath $path).VersionInfo
     if ($info.ProductVersion -ne $version -or $info.FileVersion -ne "$version.0" -or
         [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne "$version.0") {
@@ -16,7 +16,7 @@ function Assert-ReleaseVersion([string]$path, [string]$version = '0.4.1') {
 }
 $edition = 'Unified'
 & {
-    $archives = @(Get-ChildItem -LiteralPath $release -Filter "GlassMonitor-0.4.1-win-x64.zip")
+    $archives = @(Get-ChildItem -LiteralPath $release -Filter "GlassMonitor-0.4.2-win-x64.zip")
     if ($archives.Count -ne 1) { throw 'Missing or duplicate archive' }
     $archive = $archives[0]
     if ($lines -notcontains ((Get-FileHash $archive.FullName).Hash + '  ' + $archive.Name)) { throw 'Bad ZIP checksum' }
@@ -26,7 +26,7 @@ $edition = 'Unified'
     foreach ($notice in 'LICENSE','PRIVACY.md') {
         if ((Get-FileHash "$app\$notice").Hash -ne (Get-FileHash "$PSScriptRoot\..\$notice").Hash) { throw "Bad $notice" }
     }
-    if (!(Select-String -SimpleMatch '/tree/v0.4.1' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
+    if (!(Select-String -SimpleMatch '/tree/v0.4.2' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
     if (!(Test-Path "$app\portable.flag") -or !(Test-Path "$app\GlassMonitor.exe")) { throw 'Missing portable app' }
     if (Get-ChildItem -Path $app -Recurse -File | Where-Object {
         $_.FullName -ne "$app\licenses\PawnIO.Modules\include\pawnio.inc" -and
@@ -35,7 +35,7 @@ $edition = 'Unified'
         throw 'Unexpected files'
     }
     if (Test-Path "$app\enhanced.flag") { throw 'Unexpected default enhancement' }
-    if ((Get-Item "$app\Install.exe").VersionInfo.FileVersion.Trim() -ne '0.4.1.0') { throw 'Installer version' }
+    if ((Get-Item "$app\Install.exe").VersionInfo.FileVersion.Trim() -ne '0.4.2.0') { throw 'Installer version' }
     foreach ($tool in "$app\Install.exe","$stage\Installed\EnhancedSetup.exe") {
         $client = [Reflection.Assembly]::LoadFile((Join-Path (Split-Path $tool) 'GlassMonitor.exe'))
         $reader = [IO.StreamReader]::new($client.GetManifestResourceStream('GlassMonitor.Companion'))
@@ -45,8 +45,8 @@ $edition = 'Unified'
     Write-Output 'PASS both exact setup digests'
     $app = "$stage\Installed"
     if (Test-Path "$app\portable.flag") { throw 'Installed profile should not be portable' }
-        Assert-ReleaseVersion "$app\EnhancedSetup.exe" "0.4.0"
-        Assert-ReleaseVersion "$stage\host\SensorHost.exe" "0.4.0"
+        Assert-ReleaseVersion "$app\EnhancedSetup.exe" "0.4.2"
+        Assert-ReleaseVersion "$stage\host\SensorHost.exe" "0.4.2"
         foreach ($notice in 'THIRD-PARTY-NOTICES.md','licenses\HidSharp-LICENSE.txt','licenses\System.Security.AccessControl-LICENSE.TXT','licenses\dependencies.json') {
             if (!(Test-Path -LiteralPath "$app\$notice")) { throw "Missing $notice" }
         }

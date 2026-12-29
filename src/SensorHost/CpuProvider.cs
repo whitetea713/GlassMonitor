@@ -9,6 +9,20 @@ namespace GlassMonitor
 {
     internal static class CpuProvider
     {
+        // The host publishes only the latest sample. LHM's day-long history is
+        // independent of Value/Min and of the widget's own rolling charts.
+        static void CurrentOnly(ISensor sensor)
+        {
+            sensor.ValuesTimeWindow = TimeSpan.Zero;
+        }
+
+        static void ConfigureHardware(IHardware hardware)
+        {
+            hardware.SensorAdded += CurrentOnly;
+            foreach (var sensor in hardware.Sensors) CurrentOnly(sensor);
+            foreach (var child in hardware.SubHardware) ConfigureHardware(child);
+        }
+
         static CpuSource Match(ISensor sensor)
         {
             Unit unit;
@@ -70,6 +84,7 @@ namespace GlassMonitor
             var channel = new SensorChannel(probeId, probeId != Guid.Empty);
             var gpu = new GpuVoltage(channel);
             var computer = new Computer { IsCpuEnabled = true };
+            computer.HardwareAdded += ConfigureHardware;
             using (var board = new BoardProvider(computer))
             using (var publisher = new SensorPublisher(channel))
             // A wedged provider cannot outlive the widget indefinitely. Only our own
