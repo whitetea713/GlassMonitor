@@ -1,15 +1,15 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.1)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.2](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.2)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
 
 ## 1. Verify the download
 
-Under **Assets** download GlassMonitor-0.4.1-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.1/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
+Under **Assets** download GlassMonitor-0.4.2-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.1-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.2-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.

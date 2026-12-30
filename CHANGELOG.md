@@ -1,10 +1,18 @@
 ﻿# 更新日志
 
-## 0.4.2 · 本机回归中
+## 0.4.2 · Windows x64
 
 - 关闭增强采集器不使用的传感器历史，保留实时值和刷新校验。
 - 减少空闲 GPU 引擎计数器的重复字符串分配，继续区分零负载和数据缺失。
 - 复用相同 DPI、文字和位置的绘制结果，非悬停时核心柱动画目标帧率为 60。采样周期、动画时长、显卡选择与休眠避让规则保持不变。
+- 单机 24 小时回归期间，卡片和采集器均未重启。断开外接显示设备后，内存和线程数回落。观察到一次数据过期，下一次采样已恢复，原因未确定。采集器平均 CPU 占用略有上升。
+
+**English**
+
+- The optional sensor host now keeps current readings without a second history buffer. Charts and freshness checks are unchanged.
+- GPU sampling skips redundant idle records while preserving the distinction between zero load and unavailable data.
+- The widget reuses text drawings at the same DPI and position. Core bar animations target 60 fps in the background. Sampling intervals, animation durations and GPU power policies are unchanged.
+- Neither process restarted during a 24-hour test on one PC. Memory and thread counts fell after an external display was disconnected. One expired sample recovered by the next check. Its cause is unknown. Average sensor host CPU usage rose slightly.
 
 ## 0.4.1 · Windows x64
 

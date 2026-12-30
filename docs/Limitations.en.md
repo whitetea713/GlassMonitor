@@ -1,12 +1,14 @@
-# Known limitations in v0.4.1
+# Known limitations in v0.4.2
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 
 ## Test coverage
 
-Local Windows 11 x64 testing covered installation, the Start shortcut, reinstall, uninstall registration and updating an existing v0.3.4 host. The test system has a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. A hosted runner cannot validate interactive UAC or physical hardware coverage.
+Local Windows 11 x64 testing covered installation, the Start shortcut, reinstall, uninstall registration and updating an existing v0.4.0 host. The test system has a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. A hosted runner cannot validate interactive UAC or physical hardware coverage.
 
-A continuous 24-hour run, AMD hardware, other motherboards, multiple discrete GPUs, laptop battery life, sleep and resume, mixed-DPI dragging and AR display hot-plugging need more testing. Multiple processor groups were tested with simulated data. CPU usage across groups is unavailable if any logical processor lacks a valid reading.
+During a 24-hour run on this PC, memory use and thread counts dropped after AR glasses were disconnected. One sample expired in single-display mode. The next check 10 seconds later was healthy. The cause is unknown.
+
+AMD hardware, other motherboards, multiple discrete GPUs, laptop battery life, sleep and resume, mixed-DPI dragging and other external display configurations need more testing. Multiple processor groups were tested with simulated data. CPU usage across groups is unavailable if any logical processor lacks a valid reading.
 
 ## Installation
 
