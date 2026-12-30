@@ -1,10 +1,12 @@
-# Known limitations in v0.4.2
+# Known limitations in v0.4.3
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 
 ## Test coverage
 
-Local Windows 11 x64 testing covered installation, the Start shortcut, reinstall, uninstall registration and updating an existing v0.4.0 host. The test system has a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. A hosted runner cannot validate interactive UAC or physical hardware coverage.
+Always on Top applies to regular windows. Exclusive full-screen apps and other topmost windows can still cover the widget.
+
+Local Windows 11 x64 testing of v0.4.2 covered installation, the Start shortcut, reinstall, uninstall registration and updating an existing v0.4.0 host. The test system has a hybrid Intel CPU, Intel integrated graphics and an NVIDIA discrete GPU. A hosted runner cannot validate interactive UAC or physical hardware coverage.
 
 During a 24-hour run on this PC, memory use and thread counts dropped after AR glasses were disconnected. One sample expired in single-display mode. The next check 10 seconds later was healthy. The cause is unknown.
 

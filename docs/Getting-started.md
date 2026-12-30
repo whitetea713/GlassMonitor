@@ -1,15 +1,15 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.2](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.2)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.3)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在 **Assets** 下载 GlassMonitor-0.4.2-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
+在 **Assets** 下载 GlassMonitor-0.4.3-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.3-win-x64.zip -Algorithm SHA256
 ```
 
 将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。
@@ -19,7 +19,7 @@ Get-FileHash .\GlassMonitor-0.4.2-win-x64.zip -Algorithm SHA256
 - **日常使用**　运行 Install.exe 为当前用户安装。完成后从开始菜单打开 Glass Monitor。普通安装无需 UAC，不会默认打开登录启动。
 - **纯便携**　运行 GlassMonitor.exe。保留 portable.flag，设置写在解压目录。直接运行不会创建快捷方式、卸载项或增强任务。
 
-首次打开在主屏右上角显示卡片。左键拖动，右键打开菜单，左键操作开关。要开机显示，请勾选「登录后自动启动」。关闭后从开始菜单或便携目录重新打开。同一会话只能运行一个副本。
+首次打开在主屏右上角显示卡片。左键拖动，右键打开菜单，左键操作开关。「锁定位置」下方的 **始终置顶** 默认关闭。打开后卡片会立即显示在普通窗口上方，关闭即可恢复桌面层级。重启后保留选择。独占全屏应用可能覆盖卡片。要开机显示，请勾选「登录后自动启动」。关闭后从开始菜单或便携目录重新打开。同一会话只能运行一个副本。
 
 **语言切换**　右键卡片，选择「语言」或「Language」，可在跟随系统、简体中文和 English 之间即时切换。跟随系统时，启动时读取 Windows 显示语言，未支持的语言使用英文。
 

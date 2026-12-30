@@ -4,7 +4,7 @@
 
 一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
 
-[**下载 Windows x64 · v0.4.2 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/GlassMonitor-0.4.2-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+[**下载 Windows x64 · v0.4.3 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/GlassMonitor-0.4.3-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
 
 | 常驻桌面 | 鼠标悬停 |
 | :---: | :---: |
@@ -12,7 +12,7 @@
 
 *早期 Windows 11 增强模式截图。当前版本内存单位为 GiB。读数取决于硬件。*
 
-**v0.4.2** 减少了文字绘制和 GPU 采样时的临时内存分配。增强采集器不再保存重复的历史数据，桌面曲线保持不变。升级时先退出卡片，再运行新版 Install.exe。已安装增强采集器的用户可在提示时单独授权更新。
+**v0.4.3** 新增「始终置顶」。右键卡片，在「锁定位置」下方打开开关，即可让卡片显示在普通窗口上方。默认关闭，切换后即时生效并自动保存。
 
 ## 第一次使用
 

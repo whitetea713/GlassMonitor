@@ -5,11 +5,50 @@ using System.Security.Principal;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Runtime.InteropServices;
 using System.Windows.Threading;
 
 // Run the release window with a portable profile. Never toggle the real Run key.
 class Smoke
 {
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hwnd, int direction);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+    static bool Above(IntPtr upper, IntPtr lower)
+    {
+        for (int i = 0; i < 1024 && upper != IntPtr.Zero; i++)
+        {
+            upper = GetWindow(upper, 2);
+            if (upper == lower) return true;
+        }
+        return false;
+    }
+
+    static void Pin(Window window, ContextMenu menu, bool enabled)
+    {
+        var item = (MenuItem)menu.Items[1];
+        var foreground = GetForegroundWindow();
+        item.IsChecked = enabled;
+        item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        var card = new WindowInteropHelper(window).Handle;
+        var pane = (IntPtr)Field(window, "pane");
+        Check(menu.IsOpen && window.Topmost == enabled && item.IsChecked == enabled, "Pin toggle");
+        Check(GetForegroundWindow() == foreground, "Toggle changed foreground window");
+        Check(((GetWindowLong(card, -20) & 8) != 0) == enabled, "Native topmost");
+        if (pane != IntPtr.Zero)
+            Check(((GetWindowLong(pane, -20) & 8) != 0) == enabled && Above(card, pane), "Backdrop order");
+        var popup = ((HwndSource)PresentationSource.FromVisual(menu)).Handle;
+        Check(Above(popup, card), "Menu covered by card");
+        var glass = (Window)Field(window, "menuLayer");
+        if (glass != null && glass.IsVisible)
+        {
+            var handle = new WindowInteropHelper(glass).Handle;
+            Check(Above(popup, handle) && Above(handle, card), "Menu backdrop order");
+        }
+        Check((Array.IndexOf(File.ReadAllLines((string)Field(window, "pref")), "Topmost=True") >= 0) == enabled, "Pin not saved");
+    }
     const BindingFlags Members = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
     static object Field(object obj, string key) { return obj.GetType().GetField(key, Members).GetValue(obj); }
 
@@ -48,7 +87,7 @@ class Smoke
         Check(menu.IsOpen, "Right click on widget should open menu");
         menu.UpdateLayout();
         int count = 0;
-        Check(menu.Items.Count == 9 && menu.Items[7] is Separator && (string)((MenuItem)menu.Items[8]).Tag == "quit", "Menu ends with separator and quit after language");
+        Check(menu.Items.Count == 10 && menu.Items[8] is Separator && (string)((MenuItem)menu.Items[9]).Tag == "quit", "Menu ends with separator and quit after language");
         foreach (object entry in menu.Items)
         {
             var item = entry as MenuItem;
@@ -56,7 +95,9 @@ class Smoke
             CheckButtons(item);
             count++;
         }
-        var gpu = (MenuItem)menu.Items[4];
+        Check(!window.Topmost && !((MenuItem)menu.Items[1]).IsChecked, "Pin should default off");
+        Pin(window, menu, true);
+        var gpu = (MenuItem)menu.Items[5];
         if (gpu.IsVisible && gpu.HasItems)
         {
             gpu.IsSubmenuOpen = true;
@@ -73,7 +114,7 @@ class Smoke
             menu.RaiseEvent(escape);
             Check(escape.Handled && menu.IsOpen && !gpu.IsSubmenuOpen, "Escape should close submenu only");
         }
-        var language = (MenuItem)menu.Items[6];
+        var language = (MenuItem)menu.Items[7];
         Check(language.Items.Count == 3, "Language choices");
         language.IsSubmenuOpen = true;
         foreach (MenuItem choice in language.Items) { CheckButtons(choice); count++; }
@@ -97,6 +138,7 @@ class Smoke
             Check(File.ReadAllText(file) == (string)item.CommandParameter, "Language not persisted");
             if (index == 0) break;
             bool en = index == 2;
+            Check((string)((MenuItem)menu.Items[1]).Header == (en ? "Always on Top" : "始终置顶"), "Pin translation");
             Check((string)language.Header == (en ? "Language" : "语言") && menu.Width == (en ? 258 : 206), "Menu translation");
             Check(((TextBlock)Field(window, "modeStatus")).Text == (en ? "Basic mode" : "基础模式"), "Sensor status translation");
             if (gpu.HasItems)
@@ -111,6 +153,7 @@ class Smoke
             target.SetValue(window, null);
         }
         Check(menu.Width == originalWidth, "Restore system language");
+        Pin(window, menu, false);
         Check(menu.IsOpen, "Right click closed menu");
         menu.IsOpen = false;
         Console.WriteLine("PASS menu input on {0} items", count);
@@ -194,7 +237,7 @@ class Smoke
                         if (indexToCheck < 0) type.GetMethod("BuildMenu", Members).Invoke(window, null);
                         var controls = (ContextMenu)Field(window, "controls");
                         type.GetMethod("GpuHeader", Members).Invoke(window, null);
-                        var parent = (MenuItem)controls.Items[4];
+                        var parent = (MenuItem)controls.Items[5];
                         Check(parent.Items.Count == devices.Length + 2 && parent.Items[1] is Separator, "GPU submenu");
                         int next = indexToCheck + 1;
                         var choice = (MenuItem)parent.Items[next == devices.Length ? 0 : next + 2];
@@ -274,9 +317,9 @@ class Smoke
                 var menu = (ContextMenu)Field(window, "controls");
                 try { MenuInput(window, menu); }
                 finally { menu.IsOpen = false; }
-                foreach (int index in new[] { 0, 3, 4, 5 })
+                foreach (int index in new[] { 0, 1, 4, 5, 6 })
                     Check(((MenuItem)menu.Items[index]).StaysOpenOnClick, "Menu toggle should stay open");
-                var mode = (MenuItem)menu.Items[5];
+                var mode = (MenuItem)menu.Items[6];
                 Check(mode.IsCheckable && !mode.IsChecked && Field(window,"enhanced")==null, "Default basic mode");
                 File.WriteAllText(Path.Combine(folder,"Glass.ini.mode"),"basic");
                 Check(false.Equals(type.GetMethod("ModePreference", Members).Invoke(window, null)), "Remember basic mode");

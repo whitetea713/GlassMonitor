@@ -153,7 +153,7 @@ namespace GlassMonitor
 
         void Bottom()
         {
-            SetWindowPos(hw, new IntPtr(1), 0, 0, 0, 0, 19);
+            if (!Topmost) SetWindowPos(hw, new IntPtr(1), 0, 0, 0, 0, 19);
             SyncLayer();
         }
 
@@ -170,6 +170,7 @@ namespace GlassMonitor
                 layer = new Window
                 {
                     Title = "Glass Backdrop",
+                    Topmost = this.Topmost,
                     WindowStyle = WindowStyle.None,
                     ResizeMode = ResizeMode.NoResize,
                     ShowActivated = false,

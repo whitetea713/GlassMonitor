@@ -4,7 +4,7 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[**Download Windows x64 · v0.4.2 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/GlassMonitor-0.4.2-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.2/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
+[**Download Windows x64 · v0.4.3 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/GlassMonitor-0.4.3-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
@@ -12,7 +12,7 @@ A compact hardware monitor that lives on your Windows desktop. It stays monochro
 
 *Earlier Windows 11 screenshots with Enhanced Sensors. The current version uses GiB. Available readings depend on your hardware.*
 
-**v0.4.2** reduces temporary allocations during text rendering and GPU sampling. The optional sensor host no longer stores duplicate history. The widget keeps its charts. To upgrade, quit the widget and run the new Install.exe. If the host is already installed, approve its separate update when prompted.
+**New in v0.4.3** · Right-click the widget and enable **Always on Top** below **Lock Position** to keep it above regular windows. The switch is off by default, takes effect immediately and remembers your choice.
 
 ## Get started
 

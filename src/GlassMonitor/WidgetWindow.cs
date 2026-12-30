@@ -276,6 +276,12 @@ namespace GlassMonitor
             hover = !quiet && GetCursorPos(out p) && WindowFromPoint(p) == hw;
             if (!hover && targetBar != null)
                 HideBar();
+            if (Topmost)
+            {
+                Transition();
+                InvalidateVisual();
+                return;
+            }
             var s = new System.Text.StringBuilder(100);
             IntPtr w = GetForegroundWindow();
             GetClassName(w, s, 100);

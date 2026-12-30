@@ -36,6 +36,7 @@ namespace GlassMonitor
                         Left = x;
                         Top = y;
                         locked = value;
+                        Topmost = values[values.Length - 1] == "Topmost=True";
                         placement = values;
                     }
                 }
@@ -87,7 +88,7 @@ namespace GlassMonitor
             return false;
         }
 
-        bool Save()
+        bool Save(bool? pinned = null)
         {
             try
             {
@@ -109,6 +110,8 @@ namespace GlassMonitor
                     lines.Add(fy.ToString("R", CultureInfo.InvariantCulture));
                 }
 
+                // Keep the existing position and monitor fields compatible with older profiles.
+                if (pinned ?? Topmost) lines.Add("Topmost=True");
                 WriteSetting(pref, string.Join(Environment.NewLine, lines) + Environment.NewLine);
                 return true;
             }

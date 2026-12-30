@@ -1,5 +1,10 @@
 ﻿# 更新日志
 
+## 0.4.3 · Windows x64
+
+- 右键菜单新增「始终置顶」，默认关闭，即时生效并随设置保存。可独立使用「锁定位置」。增强采集器沿用 0.4.2。
+- Added **Always on Top** to the widget menu. It is off by default, applies immediately and persists across restarts. It works independently of **Lock Position**. The optional sensor host remains at 0.4.2.
+
 ## 0.4.2 · Windows x64
 
 - 关闭增强采集器不使用的传感器历史，保留实时值和刷新校验。

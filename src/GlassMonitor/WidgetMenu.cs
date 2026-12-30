@@ -76,7 +76,7 @@ namespace GlassMonitor
         void GpuHeader()
         {
             if (controls == null) return;
-            var item = Option(4);
+            var item = Option(5);
             bool available = devices.Length > 0;
             item.Visibility = available || chosen.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
             string list = string.Join("|", Array.ConvertAll(devices, f => f.card.Id + ":" + f.card.Name));
@@ -206,6 +206,7 @@ namespace GlassMonitor
   </Style>
  </ContextMenu.Resources>
  <MenuItem IsCheckable=""True"" StaysOpenOnClick=""True""/>
+ <MenuItem Tag=""topmost"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <MenuItem Tag=""home""/>
  <Separator/>
  <MenuItem IsCheckable=""True"" StaysOpenOnClick=""True""/>
@@ -279,7 +280,6 @@ namespace GlassMonitor
         ContextMenu controls;
         Window menuLayer;
         Backdrop menuFrost;
-        int menuStyle;
         MenuItem Option(int n)
         {
             return (MenuItem)controls.Items[n];
@@ -298,7 +298,7 @@ namespace GlassMonitor
             BindMenuButtons(choice);
             choice.Click += delegate
             {
-                Option(6).IsSubmenuOpen = false;
+                Option(7).IsSubmenuOpen = false;
                 if (preference == UiLanguage.Preference) return;
                 try { WriteSetting(pref + UiLanguage.Suffix, preference); }
                 catch (Exception e)
@@ -315,7 +315,7 @@ namespace GlassMonitor
                     Dispatcher.BeginInvoke(new Action(ShowMenuGlass), DispatcherPriority.Loaded);
                 }
             };
-            Option(6).Items.Add(choice);
+            Option(7).Items.Add(choice);
         }
 
         void RefreshLanguage()
@@ -323,13 +323,14 @@ namespace GlassMonitor
             controls.Width = UiLanguage.IsChinese ? 206 : 258;
             controls.Resources["SubmenuWidth"] = controls.Width - 18;
             Option(0).Header = UiLanguage.Text("锁定位置", "Lock Position");
-            Option(1).Header = UiLanguage.Text("移回右上角", "Reset Position");
-            Option(3).Header = UiLanguage.Text("登录后自动启动", "Launch at Login");
+            Option(1).Header = UiLanguage.Text("始终置顶", "Always on Top");
+            Option(2).Header = UiLanguage.Text("移回右上角", "Reset Position");
+            Option(4).Header = UiLanguage.Text("登录后自动启动", "Launch at Login");
             modeTitle.Text = UiLanguage.Sensors;
-            Option(6).Header = UiLanguage.Text("语言", "Language");
-            Option(8).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
+            Option(7).Header = UiLanguage.Text("语言", "Language");
+            Option(9).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
             var check = Geometry.Parse("M3,9 L7,13 L15,5");
-            foreach (MenuItem choice in Option(6).Items)
+            foreach (MenuItem choice in Option(7).Items)
             {
                 string key = (string)choice.CommandParameter;
                 choice.Header = key == UiLanguage.SystemDefault ? UiLanguage.Text("跟随系统", "System Default") :
@@ -345,7 +346,7 @@ namespace GlassMonitor
 
         void UpdateMode()
         {
-            var item = Option(5);
+            var item = Option(6);
             item.IsChecked = enhanced != null;
             item.IsEnabled = !installing;
             modeStatus.Text = installing ? UiLanguage.Text("正在安装…", "Setting up…") : enhanced == null ? UiLanguage.Text("基础模式", "Basic mode") :
@@ -364,24 +365,25 @@ namespace GlassMonitor
             controls.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
             controls.CustomPopupPlacementCallback = PlacePopup;
             controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
-            Option(1).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
-            Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
-            Option(8).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
-            Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
-            Option(5).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
+            Option(1).Icon = Geometry.Parse("M5,2 H13 M6,2 V7 L3,10 V11 H15 V10 L12,7 V2 M9,11 V16");
+            Option(2).Icon = Geometry.Parse("M7,3 H4 Q2,3 2,5 V13 Q2,15 4,15 H13 Q15,15 15,13 V10 M10,2.5 H15.5 V8 M15,3 L8,10");
+            Option(4).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
+            Option(9).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(5).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
+            Option(6).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
             var mode = new StackPanel();
             modeTitle = new TextBlock { FontSize = 11.4 };
             mode.Children.Add(modeTitle);
             modeStatus = new TextBlock { FontSize = 9.6, Foreground = B(label) };
             mode.Children.Add(modeStatus);
-            Option(5).Header = mode;
-            Option(5).Click += delegate
+            Option(6).Header = mode;
+            Option(6).Click += delegate
             {
-                if (Option(5).IsChecked) GuideSensors();
+                if (Option(6).IsChecked) GuideSensors();
                 else SetEnhanced(false);
                 UpdateMode();
             };
-            Option(6).Icon = Geometry.Parse("M1.8,9 A7.2,7.2 0 1 0 16.2,9 A7.2,7.2 0 1 0 1.8,9 M1.8,9 H16.2 M9,1.8 C4,5 4,13 9,16.2 C14,13 14,5 9,1.8");
+            Option(7).Icon = Geometry.Parse("M1.8,9 A7.2,7.2 0 1 0 16.2,9 A7.2,7.2 0 1 0 1.8,9 M1.8,9 H16.2 M9,1.8 C4,5 4,13 9,16.2 C14,13 14,5 9,1.8");
             AddLanguage(UiLanguage.SystemDefault);
             AddLanguage(UiLanguage.Chinese);
             AddLanguage(UiLanguage.English);
@@ -400,17 +402,46 @@ namespace GlassMonitor
             };
             Option(1).Click += delegate
             {
+                var pin = Option(1);
+                if (!Save(pin.IsChecked))
+                {
+                    pin.IsChecked = Topmost;
+                    LocalizedDialog.Show(UiLanguage.Text("无法保存置顶设置，请检查设置目录是否可写。",
+                        "Could not save Always on Top. Check that the settings folder is writable."));
+                    return;
+                }
+                Topmost = pin.IsChecked;
+                // The active menu can leave the HWND in the normal band even
+                // after WPF reports Topmost. Correct it before placing the pane.
+                if (Topmost && (GetWindowLong(hw, -20) & 8) == 0)
+                    SetWindowPos(hw, new IntPtr(-1), 0, 0, 0, 0, 1 | 2 | 16 | 0x200);
+                if (pane != IntPtr.Zero) layer.Topmost = Topmost;
+                Bottom();
+
+                // WPF raises the card when it changes bands. Keep the open popup
+                // and its glass ahead of it without activating either window.
+                var popup = PresentationSource.FromVisual(controls) as HwndSource;
+                if (controls.IsOpen && popup != null)
+                {
+                    const int noMoveSizeActivate = 1 | 2 | 16 | 0x200;
+                    SetWindowPos(popup.Handle, new IntPtr(-1), 0, 0, 0, 0, noMoveSizeActivate);
+                    if (menuLayer != null && menuLayer.IsVisible)
+                        SetWindowPos(new WindowInteropHelper(menuLayer).Handle, popup.Handle, 0, 0, 0, 0, noMoveSizeActivate);
+                }
+            };
+            Option(2).Click += delegate
+            {
                 placement = null;
                 Home();
                 SavePosition();
             };
-            Option(3).Click += delegate
+            Option(4).Click += delegate
             {
                 try
                 {
                     using (RegistryKey k = Registry.CurrentUser.CreateSubKey(runKey))
                     {
-                        if (Option(3).IsChecked)
+                        if (Option(4).IsChecked)
                             k.SetValue(runValue, startupCmd);
                         else if (AutoRun())
                             k.DeleteValue(runValue, false);
@@ -421,9 +452,9 @@ namespace GlassMonitor
                     LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法更改登录启动设置。", "Could not change the launch-at-login setting."), e));
                 }
 
-                Option(3).IsChecked = AutoRun();
+                Option(4).IsChecked = AutoRun();
             };
-            Option(8).Click += delegate
+            Option(9).Click += delegate
             {
                 controls.IsOpen = false;
                 Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
@@ -433,14 +464,14 @@ namespace GlassMonitor
                 if (e.Key == System.Windows.Input.Key.Escape)
                 {
                     e.Handled = true;
-                    if (Option(4).IsSubmenuOpen) Option(4).IsSubmenuOpen = false;
-                    else if (Option(6).IsSubmenuOpen) Option(6).IsSubmenuOpen = false;
+                    if (Option(5).IsSubmenuOpen) Option(5).IsSubmenuOpen = false;
+                    else if (Option(7).IsSubmenuOpen) Option(7).IsSubmenuOpen = false;
                     else Dismiss();
                 }
             };
             controls.AddHandler(System.Windows.Input.Mouse.PreviewMouseDownOutsideCapturedElementEvent, new System.Windows.Input.MouseButtonEventHandler(delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
             {
-                var parent = Option(6).IsSubmenuOpen ? Option(6) : Option(4);
+                var parent = Option(7).IsSubmenuOpen ? Option(7) : Option(5);
                 if (parent.IsSubmenuOpen)
                 {
                     var popup = parent.Template.FindName("PART_Popup", parent) as System.Windows.Controls.Primitives.Popup;
@@ -578,7 +609,8 @@ namespace GlassMonitor
             Transition();
             if (!IsLoaded)
                 return;
-            SetWindowLong(hw, -20, menuStyle);
+            // Restore only WS_EX_NOACTIVATE. Topmost may have changed inside the menu.
+            SetWindowLong(hw, -20, GetWindowLong(hw, -20) | 0x08000000);
             Bottom();
             Tone();
             Dispatcher.BeginInvoke(new Action(Tone), DispatcherPriority.ApplicationIdle);
@@ -594,15 +626,15 @@ namespace GlassMonitor
             GpuHeader();
             UpdateMode();
             Option(0).IsChecked = locked;
+            Option(1).IsChecked = Topmost;
             Option(0).Icon = Padlock(locked);
-            Option(3).IsChecked = AutoRun();
+            Option(4).IsChecked = AutoRun();
             XY at;
             if (!GetCursorPos(out at))
                 return;
             PositionMenu(at);
-            menuStyle = GetWindowLong(hw, -20);
             inMenu = true;
-            SetWindowLong(hw, -20, menuStyle & ~0x08000000);
+            SetWindowLong(hw, -20, GetWindowLong(hw, -20) & ~0x08000000);
             SetForegroundWindow(hw);
             SyncLayer();
             try

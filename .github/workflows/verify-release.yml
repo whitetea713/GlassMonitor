@@ -15,14 +15,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.4.2 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
+          gh release download v0.4.3 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
           if ($LASTEXITCODE) { throw 'Release download failed' }
       - name: Verify, launch, install and remove
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = "GlassMonitor-0.4.2-win-x64.zip"
-          if ((Get-FileHash $zip).Hash -ne '79309c60e40eaa091dcd4768b096ee1a79778f38342efc46f76f865036538c8b') { throw 'Hash mismatch' }
+          $zip = "GlassMonitor-0.4.3-win-x64.zip"
+          if ((Get-FileHash $zip).Hash -ne 'b59e0b286b24f82bfc52804b86b2477b71dd73f4b694411491bd100e494d43d6') { throw 'Hash mismatch' }
           Expand-Archive -LiteralPath $zip -DestinationPath Portable
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\GlassMonitor'
           $profileDir = Join-Path $env:LOCALAPPDATA 'GlassMonitor'
@@ -105,7 +105,7 @@ jobs:
           Assert-Clean
           Write-Host 'PASS basic mode created no system installation'
           Invoke-UserSetup "$PWD\Portable\Install.exe"
-          if (!(Test-Path $link) -or (Get-ItemProperty $entry).DisplayVersion -ne '0.4.2') { throw 'User registration failed' }
+          if (!(Test-Path $link) -or (Get-ItemProperty $entry).DisplayVersion -ne '0.4.3') { throw 'User registration failed' }
           Test-Card Installed
           Invoke-UserSetup "$PWD\Portable\Install.exe"
           Write-Host 'PASS Start shortcut, uninstall registration and reinstall'
