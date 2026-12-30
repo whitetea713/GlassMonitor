@@ -87,7 +87,8 @@ class Smoke
         Check(menu.IsOpen, "Right click on widget should open menu");
         menu.UpdateLayout();
         int count = 0;
-        Check(menu.Items.Count == 10 && menu.Items[8] is Separator && (string)((MenuItem)menu.Items[9]).Tag == "quit", "Menu ends with separator and quit after language");
+        Check(menu.Items.Count == 9 && menu.Items[2] is Separator && menu.Items[7] is Separator &&
+              (string)((MenuItem)menu.Items[8]).Tag == "quit", "Menu groups and quit action");
         foreach (object entry in menu.Items)
         {
             var item = entry as MenuItem;
@@ -95,9 +96,10 @@ class Smoke
             CheckButtons(item);
             count++;
         }
+        Check(count == 7, "Expected seven main menu actions");
         Check(!window.Topmost && !((MenuItem)menu.Items[1]).IsChecked, "Pin should default off");
         Pin(window, menu, true);
-        var gpu = (MenuItem)menu.Items[5];
+        var gpu = (MenuItem)menu.Items[4];
         if (gpu.IsVisible && gpu.HasItems)
         {
             gpu.IsSubmenuOpen = true;
@@ -114,7 +116,7 @@ class Smoke
             menu.RaiseEvent(escape);
             Check(escape.Handled && menu.IsOpen && !gpu.IsSubmenuOpen, "Escape should close submenu only");
         }
-        var language = (MenuItem)menu.Items[7];
+        var language = (MenuItem)menu.Items[6];
         Check(language.Items.Count == 3, "Language choices");
         language.IsSubmenuOpen = true;
         foreach (MenuItem choice in language.Items) { CheckButtons(choice); count++; }
@@ -237,7 +239,7 @@ class Smoke
                         if (indexToCheck < 0) type.GetMethod("BuildMenu", Members).Invoke(window, null);
                         var controls = (ContextMenu)Field(window, "controls");
                         type.GetMethod("GpuHeader", Members).Invoke(window, null);
-                        var parent = (MenuItem)controls.Items[5];
+                        var parent = (MenuItem)controls.Items[4];
                         Check(parent.Items.Count == devices.Length + 2 && parent.Items[1] is Separator, "GPU submenu");
                         int next = indexToCheck + 1;
                         var choice = (MenuItem)parent.Items[next == devices.Length ? 0 : next + 2];
@@ -317,9 +319,9 @@ class Smoke
                 var menu = (ContextMenu)Field(window, "controls");
                 try { MenuInput(window, menu); }
                 finally { menu.IsOpen = false; }
-                foreach (int index in new[] { 0, 1, 4, 5, 6 })
+                foreach (int index in new[] { 0, 1, 3, 4, 5 })
                     Check(((MenuItem)menu.Items[index]).StaysOpenOnClick, "Menu toggle should stay open");
-                var mode = (MenuItem)menu.Items[6];
+                var mode = (MenuItem)menu.Items[5];
                 Check(mode.IsCheckable && !mode.IsChecked && Field(window,"enhanced")==null, "Default basic mode");
                 File.WriteAllText(Path.Combine(folder,"Glass.ini.mode"),"basic");
                 Check(false.Equals(type.GetMethod("ModePreference", Members).Invoke(window, null)), "Remember basic mode");

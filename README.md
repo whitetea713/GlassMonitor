@@ -4,7 +4,7 @@
 
 一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
 
-[**下载 Windows x64 · v0.4.3 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/GlassMonitor-0.4.3-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+[**下载 Windows x64 · v0.4.4 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/GlassMonitor-0.4.4-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
 
 | 常驻桌面 | 鼠标悬停 |
 | :---: | :---: |
@@ -12,7 +12,7 @@
 
 *早期 Windows 11 增强模式截图。当前版本内存单位为 GiB。读数取决于硬件。*
 
-**v0.4.3** 新增「始终置顶」。右键卡片，在「锁定位置」下方打开开关，即可让卡片显示在普通窗口上方。默认关闭，切换后即时生效并自动保存。
+**v0.4.4** 精简了右键菜单，移除「移回右上角」。需要移动时，请先解除位置锁定，再用左键拖动卡片。
 
 ## 第一次使用
 
@@ -31,7 +31,7 @@
 
 ![右键菜单及 GPU 子菜单，可选择自动模式、独显或核显](docs/images/menu.png)
 
-- **左键拖动**调整位置。右键卡片打开菜单，左键选择菜单项。可锁定位置、移回右上角或开启登录启动。
+- **左键拖动**调整位置。右键卡片打开菜单，左键选择菜单项。可锁定位置或开启登录启动。
 - **悬停核心柱**查看逻辑处理器、物理核心与负载。Windows 能可靠区分核心类型时才显示分组。
 - **GPU → 自动选择**会考虑设备状态与负载。也可手动选卡。笔记本采用保守的被动采集策略，休眠显卡可能没有实时数据。
 - **语言**可选跟随系统、简体中文和 English，切换后立即生效。默认跟随 Windows 显示语言，未支持的语言回退英文。

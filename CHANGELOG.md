@@ -1,5 +1,10 @@
 ﻿# 更新日志
 
+## 0.4.4 · Windows x64
+
+- 精简右键菜单，移除「移回右上角」。首次启动仍在主屏右上角，保留位置记忆和屏幕越界自动恢复。增强组件沿用 0.4.2。
+- Removed **Reset Position** from the context menu. The widget still starts at the top right of the primary display on first use, remembers its position and returns to the work area if off-screen. The optional sensor host remains at 0.4.2.
+
 ## 0.4.3 · Windows x64
 
 - 右键菜单新增「始终置顶」，默认关闭，即时生效并随设置保存。可独立使用「锁定位置」。增强采集器沿用 0.4.2。

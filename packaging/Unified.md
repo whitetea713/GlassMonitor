@@ -1,4 +1,4 @@
-# Glass Monitor 0.4.3 · Windows x64
+# Glass Monitor 0.4.4 · Windows x64
 
 ## 简体中文
 
@@ -22,4 +22,4 @@ Right-click the widget to toggle Always on Top. It is off by default, applies im
 
 Right-click the widget and turn on Enhanced Sensors for guided setup. If needed, switch to the installed app and approve the on-demand host task with the same account. Some readings require PawnIO. The app does not install, start or remove drivers. You can keep your settings when uninstalling. Removing a shared host affects portable copies too. Extracted folders remain yours.
 
-[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.3) · [Releases](https://github.com/whitetea713/GlassMonitor/releases/latest)
+[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.4) · [Releases](https://github.com/whitetea713/GlassMonitor/releases/latest)

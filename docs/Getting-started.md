@@ -1,15 +1,15 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.3](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.3)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.4)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在 **Assets** 下载 GlassMonitor-0.4.3-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
+在 **Assets** 下载 GlassMonitor-0.4.4-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.3-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.4-win-x64.zip -Algorithm SHA256
 ```
 
 将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。

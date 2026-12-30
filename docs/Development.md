@@ -13,7 +13,7 @@
     .\build.cmd basic
     .\src\GlassMonitor\bin\Release\GlassMonitor.exe
 
-Release 目录只需要 GlassMonitor.exe。软件使用 asInvoker 和 Per-Monitor DPI Awareness V2。右键卡片可锁定、移回主屏、设置本版本的登录启动、切换显卡或退出。左键点击开关时菜单保持展开。退出后再次打开 EXE 即可。
+Release 目录只需要 GlassMonitor.exe。软件使用 asInvoker 和 Per-Monitor DPI Awareness V2。右键卡片可锁定位置、设置本版本的登录启动、切换显卡或退出。左键点击开关时菜单保持展开。退出后再次打开 EXE 即可。
 
 ## 配置
 

@@ -4,7 +4,7 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[**Download Windows x64 · v0.4.3 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/GlassMonitor-0.4.3-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.3/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
+[**Download Windows x64 · v0.4.4 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/GlassMonitor-0.4.4-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
@@ -12,7 +12,7 @@ A compact hardware monitor that lives on your Windows desktop. It stays monochro
 
 *Earlier Windows 11 screenshots with Enhanced Sensors. The current version uses GiB. Available readings depend on your hardware.*
 
-**New in v0.4.3** · Right-click the widget and enable **Always on Top** below **Lock Position** to keep it above regular windows. The switch is off by default, takes effect immediately and remembers your choice.
+**New in v0.4.4** · The menu no longer includes **Reset Position**. To move the widget, turn off **Lock Position** and drag it with the left mouse button.
 
 ## Get started
 
@@ -31,7 +31,7 @@ Installing the widget does not need elevation. The optional sensor host requires
 
 ![English context menu with automatic GPU selection and two graphics adapters](docs/images/menu.en.png)
 
-- **Drag** to move the widget. Right-click it to open the menu, then left-click an item. Lock its position, return it to the top right or enable startup at sign-in.
+- **Drag** to move the widget. Right-click it to open the menu, then left-click an item. Lock its position or enable startup at sign-in.
 - **Hover over a bar** to see the logical processor, physical core and usage. Core types appear only when Windows provides enough topology information.
 - **GPU → Automatic** selects an adapter based on activity and power state. You can also select a device manually. Laptops use passive monitoring, so sleeping GPUs may have no readings.
 - **Language** switches between System Default, 简体中文 and English immediately. The default follows the Windows display language, falling back to English for unsupported languages.
