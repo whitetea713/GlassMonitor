@@ -1,6 +1,6 @@
 ﻿# 0.4.5 · Windows x64 统一发行包
 
-卡片、用户安装器、增强安装器和采集器均为 0.4.5。旧采集器仍支持原监控协议。要导出增强传感器原始数据，退出卡片并运行新版 Install.exe，同意更新增强组件并确认一次 UAC。
+卡片、用户安装器、增强安装器和采集器均为 0.4.5。旧采集器仍支持原监控协议。要导出增强传感器原始数据，退出卡片并运行 GlassMonitor-Setup.exe，同意更新增强组件并确认一次 UAC。
 
 在 Windows x64 仓库根目录运行以下命令。完整打包需要 .NET Framework 4.8 和系统 PowerShell，首次下载锁定的 NuGet 依赖及 Inno Setup 编译器。
 
@@ -8,7 +8,7 @@
     .\tests\Package.ps1 -Release <本次构建的release目录>
     .\tests\UserSetup.ps1 -Stage <包含release目录的本次构建目录>
 
-仅发布 release 下的一个 ZIP 和 SHA256SUMS.txt。-BasicOnly 只用于离线开发。正式包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
+v0.4.5 构建输出 ZIP 和 SHA256SUMS.txt。独立下载的 GlassMonitor-Setup.exe 是从已校验的 ZIP 原样提取的 Install.exe，安装和更新共用它。原校验文件仅覆盖 ZIP，独立 EXE 的 SHA-256 见[本版发行说明](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)。后续正式版需保持同名 EXE，发布后验证首页的固定链接与 ZIP 内 Install.exe 哈希一致。-BasicOnly 只用于离线开发。正式包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
 
 ## 入口与权限
 
