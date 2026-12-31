@@ -75,6 +75,8 @@ try {
         $compiler = "$tool\tools\ISCC.exe"
         & $compiler --quiet "--define=Bundle=$bundle" "--output-dir=$dir" packaging\GlassMonitor.iss
         if ($LASTEXITCODE) { throw 'Setup build failed' }
+        # One installer for direct downloads and portable-to-installed upgrades.
+        Copy-Item -LiteralPath "$dir\Install.exe" -Destination "$out\GlassMonitor-Setup.exe"
         Build-ReleaseClient $dir "$dir\Install.exe"
         Copy-Item "$bundle\THIRD-PARTY-NOTICES.md" $dir
         Copy-Item $licenses $dir -Recurse
@@ -89,7 +91,7 @@ try {
     }
     if ($BasicOnly) { $prefix += '-dev' }
     [IO.Compression.ZipFile]::CreateFromDirectory($dir, "$out\$prefix.zip")
-    Get-ChildItem $out -Filter *.zip | ForEach-Object {
+    Get-ChildItem $out -File | Sort-Object Name | ForEach-Object {
         (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name
     } | Set-Content "$out\SHA256SUMS.txt" -Encoding ascii
     Write-Output $out

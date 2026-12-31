@@ -1,24 +1,26 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.5](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.6-preview.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.6-preview.1)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
 
 ## 1. Verify the download
 
-Under **Assets** download GlassMonitor-0.4.5-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
+Under **Assets** download **GlassMonitor-Setup.exe** or the portable ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.6-preview.1/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
+# Portable
+# Get-FileHash .\GlassMonitor-0.4.6-preview.1-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.
 
 ## 2. Open the widget
 
-Extract everything into a private writable folder. Choose one entry point.
+Run the EXE directly. For the portable ZIP, extract everything into a private writable folder.
 
-- **Install.exe** installs for your account and adds a Start shortcut without elevation. Launch at Login is off by default.
+- **GlassMonitor-Setup.exe** (or Install.exe in the ZIP) installs for your account and adds a Start shortcut without elevation. Launch at Login is off by default.
 - **GlassMonitor.exe** runs portably. Keep portable.flag. Portable startup does not install a host, shortcut or uninstall entry.
 
 Drag with the left mouse button. Right-click the widget to open the menu, then left-click to choose. Switches leave the menu open. Click outside to dismiss it.
@@ -47,13 +49,13 @@ Drag with the left mouse button. Right-click the widget to open the menu, then l
 
 Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload.
 
-Basic mode works too. For raw candidates enable Enhanced Sensors and wait for a connection. When upgrading, quit the widget, run Install.exe and accept the optional host update. An older host can still monitor sensors. If there is no reply within about four seconds, the widget saves the available details.
+Basic mode works too. For raw candidates enable Enhanced Sensors and wait for a connection. Raw diagnostics require host 0.4.5 or later. If offline, the report checks version, task state, communication and recent matching Windows Code Integrity events separately. A failed check still leaves the other results available. Keep system protections enabled.
 
 Widget, live channel and next-sample values can differ. Candidates may be filtered before publication. Unrecognized labels appear as [unlisted]. A missing value does not establish that the device is absent.
 
 ## Troubleshooting
 
-- **Check sensor host** — if the host has been offline for 20 seconds, check the installation and whether the task is enabled. Do not edit its action or relax permissions. [Known limitations](Limitations.en.md)
+- **Offline** — after 20 seconds, reopen the menu, note the status and Shift + right-click to export diagnostics. Do not edit its action or relax permissions. [Known limitations](Limitations.en.md)
 
 - **No second window** — only one copy runs per session. Check other monitors or quit the previous copy.
 - **Missing temperatures or fan speeds** — some readings require compatible hardware, permissions and an existing driver. Values may be blank or hidden. A confirmed stopped fan can show 0 RPM.
@@ -62,7 +64,7 @@ Widget, live channel and next-sample values can differ. Candidates may be filter
 
 ## Upgrade or remove
 
-- **Installed update** · Download and verify the [latest release](https://github.com/whitetea713/GlassMonitor/releases/latest). Quit before running the new Install.exe. It keeps settings and can offer a separate update for a compatible older host.
+- **Installed update** · Download and verify [Preview](https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md). Run GlassMonitor-Setup.exe and confirm closing the installed widget to reopen it after setup. Quit manually if prompted. Setup keeps settings and may offer an update for a compatible older host. Preview and stable share one installation. See [rollback instructions](Preview.md).
 - **Portable update** · Quit and replace the package files in the same location, keeping Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language. Disable Launch at Login before moving folders. To migrate an older version, put those files beside the new Install.exe before installing. Only a startup entry pointing at the adjacent portable executable can be migrated.
 - **Installed removal** · Quit and select Glass Monitor under Windows Settings → Apps → Installed apps → Uninstall. If a shared host is present, removal needs confirmation and UAC. Other portable copies lose access to that host. Choose whether to keep installed settings. Only a login entry pointing at the installed widget is removed.
 - **Portable removal** · Disable Launch at Login, quit and delete the extracted folder. Installed copies do not remove downloaded or portable files. Legacy standalone hosts can also be removed with their original EnhancedSetup.exe.

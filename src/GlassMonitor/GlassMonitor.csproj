@@ -83,6 +83,7 @@
     <Compile Include="CpuTopology.cs" />
     <Compile Include="Display.cs" />
     <Compile Include="DiagnosticReport.cs" />
+    <Compile Include="HostDiagnostics.cs" />
     <Compile Include="GpuSelection.cs" />
     <Compile Include="EnhancedClient.cs" />
     <Compile Include="..\Shared\HostInstallation.cs"><Link>Shared\HostInstallation.cs</Link></Compile>

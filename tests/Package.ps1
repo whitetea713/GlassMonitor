@@ -6,27 +6,33 @@ $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
 $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 $lines = @(Get-Content "$release\SHA256SUMS.txt")
-if ($lines.Count -ne 1) { throw 'Expected a single ZIP' }
-function Assert-ReleaseVersion([string]$path, [string]$version = '0.4.5') {
+$version = '0.4.6-preview.1'
+$numeric = '0.4.5.101'
+$standalone = Join-Path $release 'GlassMonitor-Setup.exe'
+if ($lines.Count -ne 2 -or @(Get-ChildItem $release -File).Count -ne 3) { throw 'Expected ZIP, installer and checksums' }
+if ($lines -notcontains ((Get-FileHash $standalone).Hash + '  GlassMonitor-Setup.exe')) { throw 'Bad installer checksum' }
+if ([version]$numeric -le [version]'0.4.5.0' -or [version]$numeric -ge [version]'0.4.6.0') { throw 'Bad preview order' }
+function Assert-ReleaseVersion([string]$path, [string]$product, [string]$fileVersion) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
-    if ($info.ProductVersion -ne $version -or $info.FileVersion -ne "$version.0" -or
-        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne "$version.0") {
+    if ($info.ProductVersion -ne $product -or $info.FileVersion -ne $fileVersion -or
+        [Reflection.AssemblyName]::GetAssemblyName($path).Version.ToString() -ne $fileVersion) {
         throw "Unexpected release version in $path"
     }
 }
 $edition = 'Unified'
 & {
-    $archives = @(Get-ChildItem -LiteralPath $release -Filter "GlassMonitor-0.4.5-win-x64.zip")
+    $archives = @(Get-ChildItem -LiteralPath $release -Filter "GlassMonitor-$version-win-x64.zip")
     if ($archives.Count -ne 1) { throw 'Missing or duplicate archive' }
     $archive = $archives[0]
     if ($lines -notcontains ((Get-FileHash $archive.FullName).Hash + '  ' + $archive.Name)) { throw 'Bad ZIP checksum' }
     $app = "$folder\$edition"
     Expand-Archive -LiteralPath $archive.FullName -DestinationPath $app
-    Assert-ReleaseVersion "$app\GlassMonitor.exe"
+    Assert-ReleaseVersion "$app\GlassMonitor.exe" $version $numeric
+    Assert-ReleaseVersion "$stage\Installed\GlassMonitor.exe" $version $numeric
     foreach ($notice in 'LICENSE','PRIVACY.md') {
         if ((Get-FileHash "$app\$notice").Hash -ne (Get-FileHash "$PSScriptRoot\..\$notice").Hash) { throw "Bad $notice" }
     }
-    if (!(Select-String -SimpleMatch '/tree/v0.4.5' -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
+    if (!(Select-String -SimpleMatch "/tree/v$version" -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
     if (!(Test-Path "$app\portable.flag") -or !(Test-Path "$app\GlassMonitor.exe")) { throw 'Missing portable app' }
     if (Get-ChildItem -Path $app -Recurse -File | Where-Object {
         $_.FullName -ne "$app\licenses\PawnIO.Modules\include\pawnio.inc" -and
@@ -35,7 +41,9 @@ $edition = 'Unified'
         throw 'Unexpected files'
     }
     if (Test-Path "$app\enhanced.flag") { throw 'Unexpected default enhancement' }
-    if ((Get-Item "$app\Install.exe").VersionInfo.FileVersion.Trim() -ne '0.4.5.0') { throw 'Installer version' }
+    if ((Get-Item "$app\Install.exe").VersionInfo.FileVersion.Trim() -ne $numeric) { throw 'Installer version' }
+    if ((Get-FileHash "$app\Install.exe").Hash -ne (Get-FileHash $standalone).Hash) { throw 'Different standalone payload' }
+    Write-Output 'PASS standalone EXE matches ZIP installer, hashes and version ordering'
     foreach ($tool in "$app\Install.exe","$stage\Installed\EnhancedSetup.exe") {
         $client = [Reflection.Assembly]::LoadFile((Join-Path (Split-Path $tool) 'GlassMonitor.exe'))
         $reader = [IO.StreamReader]::new($client.GetManifestResourceStream('GlassMonitor.Companion'))
@@ -45,8 +53,8 @@ $edition = 'Unified'
     Write-Output 'PASS both exact setup digests'
     $app = "$stage\Installed"
     if (Test-Path "$app\portable.flag") { throw 'Installed profile should not be portable' }
-        Assert-ReleaseVersion "$app\EnhancedSetup.exe" "0.4.5"
-        Assert-ReleaseVersion "$stage\host\SensorHost.exe" "0.4.5"
+        Assert-ReleaseVersion "$app\EnhancedSetup.exe" "0.4.5" "0.4.5.0"
+        Assert-ReleaseVersion "$stage\host\SensorHost.exe" "0.4.5" "0.4.5.0"
         foreach ($notice in 'THIRD-PARTY-NOTICES.md','licenses\HidSharp-LICENSE.txt','licenses\System.Security.AccessControl-LICENSE.TXT','licenses\dependencies.json') {
             if (!(Test-Path -LiteralPath "$app\$notice")) { throw "Missing $notice" }
         }

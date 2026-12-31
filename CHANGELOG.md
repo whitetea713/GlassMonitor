@@ -1,5 +1,12 @@
 ﻿# 更新日志
 
+## 0.4.6-preview.1 · Windows x64 · [Preview](docs/Preview.md)
+
+- 直接运行 GlassMonitor-Setup.exe 安装或更新，保留便携 ZIP。经确认后关闭当前账户的安装版卡片，更新完成自动重新打开。无法核实运行副本时提示手动退出。
+- 增强采集离线时可区分策略、签名与其他错误。按需导出任务、版本、数据通道及相关代码完整性事件摘要。沿用 0.4.5 采集器和原有采样逻辑。
+- Run GlassMonitor-Setup.exe to install or update. The portable ZIP remains available. Confirm closing the installed widget to reopen it after setup. Unverified copies require manual exit.
+- Improved offline messages and on-demand diagnostics for policy and signature errors, task status, host version, data channels and matching Code Integrity events. SensorHost and sampling remain at 0.4.5.
+
 ## 0.4.5 · Windows x64
 
 - Shift + 右键可导出本地诊断报告。增强采集器 0.4.5 可在下一轮采样中记录候选原始值、筛选原因和近期异常。普通菜单、硬件访问策略及监控协议不变。

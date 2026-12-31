@@ -1,6 +1,10 @@
-# Glass Monitor 0.4.5 · Windows x64
+# Glass Monitor 0.4.6-preview.1 · Windows x64
+
+[Preview · 测试说明和后续更新 / Testing and updates](https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md)
 
 ## 简体中文
+
+本测试版覆盖已安装的正式版并保留设置。GitHub 单独提供的 GlassMonitor-Setup.exe 与 ZIP 内 Install.exe 相同。已安装 0.4.5 采集器时可继续使用。
 
 解压到仅自己可写的文件夹。两个入口任选一个。文件未签名，请核对官方 SHA256SUMS.txt。
 
@@ -15,6 +19,8 @@
 
 ## English
 
+This preview updates the installed copy in place and keeps settings. GlassMonitor-Setup.exe on GitHub is identical to Install.exe in the ZIP. Keep an existing 0.4.5 sensor host.
+
 Extract everything into a private writable folder. The release is unsigned. Compare the download with the official SHA256SUMS.txt.
 
 - **GlassMonitor.exe** runs portably. Keep portable.flag. Disable Launch at Login, quit and delete the folder to remove this copy.
@@ -26,4 +32,4 @@ Right-click the widget and turn on Enhanced Sensors for guided setup. If needed,
 
 Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload. Accept the optional host update for raw diagnostics.
 
-[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.5) · [Releases](https://github.com/whitetea713/GlassMonitor/releases/latest)
+[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.6-preview.1) · [Stable](https://github.com/whitetea713/GlassMonitor/releases/latest)

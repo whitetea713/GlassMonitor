@@ -183,6 +183,8 @@ class Smoke
         string widget = (string)type.GetMethod("WidgetSnapshot", Members).Invoke(window, null);
         var build = type.GetMethod("BuildReport", BindingFlags.Static | BindingFlags.NonPublic);
         string basic = (string)build.Invoke(null, new object[]{widget, false, false});
+        Check(basic.Contains("0.4.6-preview.1 (0.4.5.101)") && !basic.Contains("CodeIntegrity") &&
+              !basic.Contains("LastTaskResult="), "Basic diagnostics should skip host and policy probes");
         Check(basic.Contains("Enhanced Sensors off") && !basic.Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) &&
               !basic.Contains("S-1-5-") && !basic.Contains("_luid_") && !basic.Contains("PCI\\"), "Basic report privacy");
         Console.WriteLine("PASS menu input on {0} items + Shift diagnostics and basic export", count);

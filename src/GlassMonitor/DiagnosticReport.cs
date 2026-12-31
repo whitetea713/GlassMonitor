@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -39,7 +40,10 @@ namespace GlassMonitor
         {
             var b = new StringBuilder();
             var now = DateTime.UtcNow;
-            b.AppendLine("Glass Monitor " + typeof(Glass).Assembly.GetName().Version + " | " +
+            var assembly = typeof(Glass).Assembly;
+            var product = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+            b.AppendLine("Glass Monitor " + (product == null ? "" : product.InformationalVersion + " ") +
+                "(" + assembly.GetName().Version + ") | " +
                 now.ToString("u", CultureInfo.InvariantCulture));
             b.AppendLine(UiLanguage.Text("仅供本地排查，分享前请检查内容。未列出的名称已隐藏。",
                 "Local diagnostics. Review before sharing. Unlisted names are hidden."));
@@ -111,13 +115,16 @@ namespace GlassMonitor
                 if (int.TryParse(build as string, out version)) b.AppendLine("Windows build=" + version);
             }
             catch (Exception ex) { b.AppendLine("System metadata unavailable " + ex.HResult.ToString("X8")); }
-            b.AppendLine(DriverSummary());
+            try { b.AppendLine(DriverSummary()); }
+            catch (Exception ex) { b.AppendLine("Driver status unavailable 0x" + UiLanguage.ErrorCode(ex).ToString("X8")); }
             b.AppendLine("[SensorHost]");
+            bool ready = false;
             try
             {
                 if (enabled)
                 {
                     var frame = new SensorReader().CollectLive();
+                    ready = frame.State == LinkState.Ready;
                     b.AppendLine("Live channel=" + frame.State);
                     if (frame.Entries.Length > 0)
                         b.AppendLine("Sample age ms=" + Number((DateTime.UtcNow - frame.Entries[0].Reading.TimestampUtc).TotalMilliseconds));
@@ -137,9 +144,17 @@ namespace GlassMonitor
                             if (valid > 1) b.AppendLine(metric + " multiple sources: ambiguous");
                         }
                 }
-                var host = File.Exists(HostInstallation.Image) ?
-                    System.Reflection.AssemblyName.GetAssemblyName(HostInstallation.Image).Version : null;
-                b.AppendLine("Installed=" + (host == null ? "not detected" : host.ToString()));
+            }
+            catch (Exception ex) { b.AppendLine("Live channel unavailable 0x" + UiLanguage.ErrorCode(ex).ToString("X8")); }
+            // A failed version or task probe must never prevent a raw diagnostic request.
+            var host = HostDiagnostics.ReadVersion(HostInstallation.Image, b, zh);
+            if (enabled)
+            {
+                HostDiagnostics.TaskResult(b, zh);
+                if (!ready) HostDiagnostics.IntegrityHistory(b, zh);
+            }
+            try
+            {
                 if (!enabled) b.AppendLine(zh ? "增强采集关闭，未请求原始数据。" : "Enhanced Sensors off. No raw data requested.");
                 else if (host != null && host < new Version(0, 4, 5, 0))
                     b.AppendLine(zh ? "旧版采集器不支持原始诊断，请更新增强组件。" : "Older host. Update Enhanced Sensors for raw data.");

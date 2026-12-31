@@ -101,7 +101,9 @@ CPU 采集用 Stopwatch 的单调时间安排每秒一次的开始时刻。采�
 
 协议测试只启动测试目录内的模拟进程，覆盖错误帧、锁竞争、超时、正常退出、异常终止及同名重连。真实 CPU 测试需显式传入 -Probe。不支持跨用户部署和服务化。
 
-## 按需诊断（v0.4.5）
+## 按需诊断（自 v0.4.5 起）
+
+0.4.6 Preview 将文件版本、任务和通道检查分开执行。版本信息仅读取文件资源，读取失败时仍请求原始采样。增强采集未就绪时，导出会尝试查询最近 24 小时内最多 128 条代码完整性事件。仅匹配本账户 SensorHost.exe 的完整路径。事件 3077 表示发生过策略拦截，3033 表示签名相关问题。历史事件不能证明本次离线的原因，未能读取日志也不表示策略允许。[Microsoft 事件说明](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/operations/event-id-explanations)
 
 实时协议仍为 v1。按住 Shift 右键后选择导出并确认文件名，普通权限卡片在后台请求当前会话下一轮采样。请求使用 SensorChannel 名下的 .Diagnostic1.Request 自动重置事件。采集器只检查信号，不接受参数、路径或命令，不改变硬件访问策略。响应使用独立的 .Diagnostic1.Response 映射，仅为当前用户开放读取权限，约 5 秒后或收到下一次请求时释放。卡片等待约 4 秒，检查长度、标记、时间及字符范围。与实时通道一样，同账户进程可能干扰结果。报告仅供排查。
 

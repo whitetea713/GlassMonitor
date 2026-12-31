@@ -1,22 +1,24 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.5](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.6-preview.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.6-preview.1)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在 **Assets** 下载 GlassMonitor-0.4.5-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
+在 **Assets** 下载 **GlassMonitor-Setup.exe** 或便携 ZIP 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.6-preview.1/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
+# 便携版
+# Get-FileHash .\GlassMonitor-0.4.6-preview.1-win-x64.zip -Algorithm SHA256
 ```
 
-将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。
+将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。独立安装程序无需解压。若选 ZIP，请完整解压到仅你可写的文件夹。
 
 ## 2. 启动卡片
 
-- **日常使用**　运行 Install.exe 为当前用户安装。完成后从开始菜单打开 Glass Monitor。普通安装无需 UAC，不会默认打开登录启动。
+- **安装版**　运行 GlassMonitor-Setup.exe（或 ZIP 内的 Install.exe） 为当前用户安装。完成后从开始菜单打开 Glass Monitor。普通安装无需 UAC，不会默认打开登录启动。
 - **纯便携**　运行 GlassMonitor.exe。保留 portable.flag，设置写在解压目录。直接运行不会创建快捷方式、卸载项或增强任务。
 
 首次打开在主屏右上角显示卡片。左键拖动，右键打开菜单，左键操作开关。「锁定位置」下方的 **始终置顶** 默认关闭。打开后卡片会立即显示在普通窗口上方，关闭即可恢复桌面层级。重启后保留选择。独占全屏应用可能覆盖卡片。要开机显示，请勾选「登录后自动启动」。关闭后从开始菜单或便携目录重新打开。同一会话只能运行一个副本。
@@ -29,13 +31,13 @@ Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
 2. 同意后按向导操作。若提示迁移，可导入同目录的便携设置及其登录启动项。已有安装版配置不会被覆盖。安装完成后会切到安装版。
 3. 确认安装增强组件，再用当前账户确认 UAC。不能改用另一个管理员账户授权。授权取消后基础功能仍可用。增强组件位于 Program Files，通过当前账户专属的按需计划任务运行，通常只需安装时授权。
 4. 若提示缺少 PawnIO、未运行或状态不明，可选「否」继续，或访问[官网](https://pawnio.eu/)了解签名驱动。程序不会自动安装、启动或卸载驱动。即使驱动正常，也无法保证每项硬件都能提供读数。
-5. 等待数秒预热。关闭开关会停止请求数据，保留组件。若持续显示「请检查增强组件」，可关闭再重新开启以检查安装。遇到任务或权限异常时，请勿手动放宽安全设置。
+5. 等待数秒预热。关闭开关会停止请求数据，保留组件。若持续离线超过 20 秒，请重新打开菜单查看状态，按住 Shift 右键导出诊断报告。遇到任务或权限异常时，请勿手动放宽安全设置。
 
 ## 导出诊断报告
 
 按住 **Shift** 右键点击卡片，松开后左键选择「导出诊断报告…」，选择一个本地 `.txt` 文件。普通右键菜单不变。报告不会自动上传，请先检查内容，再决定是否分享。
 
-基础模式也能导出。要查看增强传感器的候选值，请先开启增强采集并等待连接。升级用户请退出卡片，运行本版 Install.exe 并同意更新增强组件。旧采集器仍能监控，但不支持原始诊断。采集器未响应时最多等约 4 秒，仍保存可用部分。
+基础模式也能导出。要查看增强传感器的候选值，请先开启增强采集并等待连接。原始诊断需要 0.4.5 或更高版本的采集器。若采集器离线，报告会尝试分别检查版本、任务状态、通信通道和近期相关的 Windows 代码完整性事件。某一项失败仍会保存其他可用信息。请勿为测试关闭系统防护。
 
 报告区分界面快照、实时通道与下一轮原始采样，数值可能稍有不同。candidate 表示候选，published 表示已发布，not mapped 表示没有可靠映射，stale 表示未更新，ambiguous 表示有歧义。未识别的名称显示为 [unlisted]。没有读数不能证明没有该硬件。
 
@@ -50,7 +52,7 @@ Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
 
 ## 更新、移除与个人数据
 
-- 从 [GitHub 发行页](https://github.com/whitetea713/GlassMonitor/releases/latest) 下载并校验新版，退出卡片后解压。安装版直接运行新版 Install.exe，保留设置。检测到兼容的旧采集器时可另行授权更新。
+- 从 [Preview 测试页](https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md) 下载并校验新版。直接运行 GlassMonitor-Setup.exe 更新安装版。确认关闭卡片后，更新完成会自动重新打开。若提示手动退出，请先从卡片菜单退出。设置保留。仅在旧采集器需要更新时另行授权。测试版与正式版共用安装位置，[回退说明](Preview.md)。
 - **便携更新**请保留原路径和 Glass.ini、Glass.ini.gpu、Glass.ini.mode、Glass.ini.language，使用新包中的完整文件。若更换目录，先关闭登录启动，迁移后再开启。旧版用户也可将四份配置放在新包解压目录后运行 Install.exe，按提示导入。登录项只在原目标与同目录程序相符时迁移。
 - **安装版卸载**先退出卡片，在 Windows 设置 → 应用 → 已安装的应用中卸载 Glass Monitor。若存在共享采集器，确认移除及 UAC 后才会继续，其他便携副本也将失去增强读数。可选择保留或删除安装版设置。仅清理指向安装版的登录启动项。
 - **纯便携卸载**关闭登录启动并退出，再删除解压目录。安装版不会删除下载文件或便携副本。旧版独立采集器仍可用原版本的 EnhancedSetup.exe 移除。

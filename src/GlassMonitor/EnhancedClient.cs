@@ -31,6 +31,7 @@ namespace GlassMonitor
         int pending;
         volatile bool closed;
         long offlineSince = -1;
+        internal volatile int StartError;
         internal bool ConnectionDelayed { get { return offlineSince >= 0 && clock.ElapsedMilliseconds - offlineSince >= 20000; } }
 
         internal static EnhancedClient Open(bool? enabled = null)
@@ -57,15 +58,21 @@ namespace GlassMonitor
         {
             if (pulse != null) pulse.Set();
             var snapshot = reader.CollectLive();
-            if (snapshot.State != LinkState.Offline) offlineSince = -1;
+            if (snapshot.State != LinkState.Offline) { offlineSince = -1; StartError = 0; }
             else if (offlineSince < 0) offlineSince = clock.ElapsedMilliseconds;
             if (pulse != null && !closed && Retry.Due(snapshot.State, clock.ElapsedMilliseconds) &&
                 Interlocked.CompareExchange(ref pending, 1, 0) == 0)
             {
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    try { if (!closed) requestStart(); }
-                    catch (Exception e) { Diagnostics.Fault("host-start", e); Trace.WriteLine(e.Message); }
+                    try { if (!closed) requestStart(); StartError = 0; }
+                    catch (Exception e)
+                    {
+                        int code = UiLanguage.ErrorCode(e);
+                        StartError = code;
+                        Diagnostics.Fault("host-start HRESULT=0x" + code.ToString("X8"));
+                        Trace.WriteLine(e.Message);
+                    }
                     finally { Interlocked.Exchange(ref pending, 0); }
                 });
             }

@@ -1,6 +1,6 @@
-﻿# 0.4.5 · Windows x64 统一发行包
+﻿# 0.4.6-preview.1 · Windows x64 Preview
 
-卡片、用户安装器、增强安装器和采集器均为 0.4.5。旧采集器仍支持原监控协议。要导出增强传感器原始数据，退出卡片并运行新版 Install.exe，同意更新增强组件并确认一次 UAC。
+卡片及用户安装器的产品版本为 0.4.6-preview.1。Windows 文件版本 0.4.5.101 位于正式版 0.4.5.0 与 0.4.6.0 之间，便于顺序升级。增强工具保留 0.4.5.0 的目标采集器版本。无需重装正常的 0.4.5 采集器。兼容更早的监控协议，原始诊断需要 0.4.5 采集器。
 
 在 Windows x64 仓库根目录运行以下命令。完整打包需要 .NET Framework 4.8 和系统 PowerShell，首次下载锁定的 NuGet 依赖及 Inno Setup 编译器。
 
@@ -8,7 +8,7 @@
     .\tests\Package.ps1 -Release <本次构建的release目录>
     .\tests\UserSetup.ps1 -Stage <包含release目录的本次构建目录>
 
-仅发布 release 下的一个 ZIP 和 SHA256SUMS.txt。-BasicOnly 只用于离线开发。正式包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
+发布 release 下的 GlassMonitor-Setup.exe、便携 ZIP、SHA256SUMS.txt。EXE 与 ZIP 内 Install.exe 字节相同。Preview 在 preview 分支更新 [测试页](Preview.md)，同步预发布标签、版本及手动工作流的两项哈希，以 GitHub Pre-release 发布，保留现有 Latest。-BasicOnly 只用于离线开发。发行包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
 
 ## 入口与权限
 

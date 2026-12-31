@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
@@ -344,6 +345,18 @@ namespace GlassMonitor
             InvalidateVisual();
         }
 
+        Task<int> hostProbe;
+
+        string OfflineStatus()
+        {
+            // Check the scheduled task at most once per menu opening, off the UI thread.
+            if (hostProbe == null)
+                hostProbe = Task.Run(() => HostDiagnostics.TaskResult(null, false));
+            int code = enhanced.StartError;
+            if (code == 0 && hostProbe.Status == TaskStatus.RanToCompletion) code = hostProbe.Result;
+            return HostDiagnostics.OfflineLabel(code, UiLanguage.IsChinese);
+        }
+
         void UpdateMode()
         {
             var item = Option(5);
@@ -351,7 +364,9 @@ namespace GlassMonitor
             item.IsEnabled = !installing;
             modeStatus.Text = installing ? UiLanguage.Text("正在安装…", "Setting up…") : enhanced == null ? UiLanguage.Text("基础模式", "Basic mode") :
                 link == LinkState.Ready ? UiLanguage.Text("增强模式", "Enhanced mode") :
-                enhanced.ConnectionDelayed ? UiLanguage.Text("请检查增强组件", "Check sensor host") :
+                enhanced.ConnectionDelayed ? OfflineStatus() :
+                link == LinkState.Denied ? HostDiagnostics.OfflineLabel(5, UiLanguage.IsChinese) :
+                link == LinkState.Incompatible ? UiLanguage.Text("采集器版本不兼容", "Incompatible host") :
                 link == LinkState.Initializing || link == LinkState.Offline ? UiLanguage.Text("等待连接", "Connecting…") : UiLanguage.Text("增强数据不可用", "Sensor data unavailable");
         }
 
@@ -622,6 +637,8 @@ namespace GlassMonitor
             HideBar();
             if (controls == null)
                 BuildMenu();
+            else if (hostProbe != null && hostProbe.IsCompleted)
+                hostProbe = null;
             Option(7).Visibility = diagnostics ? Visibility.Visible : Visibility.Collapsed;
             Option(7).IsEnabled = !exporting;
             GpuHeader();
