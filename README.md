@@ -4,7 +4,7 @@
 
 一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
 
-[**下载 Windows x64 · v0.4.4 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/GlassMonitor-0.4.4-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+[**下载 Windows x64 · v0.4.5 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/GlassMonitor-0.4.5-win-x64.zip) · [校验文件](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt) · [首次使用](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
 
 | 常驻桌面 | 鼠标悬停 |
 | :---: | :---: |
@@ -12,7 +12,7 @@
 
 *早期 Windows 11 增强模式截图。当前版本内存单位为 GiB。读数取决于硬件。*
 
-**v0.4.4** 精简了右键菜单，移除「移回右上角」。需要移动时，请先解除位置锁定，再用左键拖动卡片。
+**v0.4.5** 按住 Shift 右键点击卡片，选择「导出诊断报告…」。报告仅保存到你选择的文件，分享前请检查内容。要查看增强传感器原始值，请同时更新增强采集器。
 
 ## 第一次使用
 

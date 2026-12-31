@@ -60,10 +60,17 @@ namespace GlassMonitor
                     sample.Observe(s.Name, s.Value.Value);
             // Discard the entire corrupt chip sample, including spurious fan zeros.
             bool blocked = sample.Inaccessible;
+            if (blocked) Diagnostics.Fault("board-saturated");
             foreach (var s in sensors)
-                if (!blocked && (s.SensorType == SensorType.Fan || s.SensorType == SensorType.Voltage))
+            {
+                if (s.SensorType != SensorType.Fan && s.SensorType != SensorType.Voltage) continue;
+                if (Diagnostics.Active && (blocked || !s.Min.HasValue || !s.Value.HasValue))
+                    Diagnostics.Raw("Board.LHM." + s.Index, s.Name, s.Value ?? float.NaN, s.SensorType.ToString(),
+                        blocked ? "chip saturated; discarded" : !s.Value.HasValue ? "missing" : "stale");
+                if (!blocked)
                     result.Add(BoardOrigin.Library, s.Identifier.ToString(), s.Name, s.SensorType == SensorType.Voltage,
                         s.Min.HasValue && s.Value.HasValue ? s.Value.Value : double.NaN);
+            }
             foreach (var child in hardware.SubHardware) blocked |= ReadChip(child, result);
             return blocked;
         }
@@ -90,16 +97,21 @@ namespace GlassMonitor
                     try
                     {
                         string path = Convert.ToString(row["Identifier"]);
-                        if (row["Value"] == null || row["Value"] == DBNull.Value || !(path.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) ||
+                        if (row["Value"] == null || row["Value"] == DBNull.Value)
+                        {
+                            Diagnostics.Note("Shared: null value");
+                            continue;
+                        }
+                        if (!(path.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) ||
                             path.StartsWith("/motherboard/", StringComparison.OrdinalIgnoreCase) ||
                             path.StartsWith("/ec/", StringComparison.OrdinalIgnoreCase))) continue;
                         result.Add(BoardOrigin.Shared, provider + path, Convert.ToString(row["Name"]),
                             Convert.ToString(row["SensorType"]) == "Voltage", Convert.ToDouble(row["Value"]));
                     }
-                    catch (Exception e) { Trace.WriteLine(e.Message); }
+                    catch (Exception e) { Diagnostics.Fault("shared-row", e); Trace.WriteLine(e.Message); }
                 }
             }
-            catch (Exception e) { Trace.WriteLine(e.Message); }
+            catch (Exception e) { Diagnostics.Fault("shared-wmi", e); Trace.WriteLine(e.Message); }
         }
 
         [DllImport("ole32.dll", ExactSpelling = true)]
@@ -118,14 +130,15 @@ namespace GlassMonitor
 
         void Vendor(BoardReadings result)
         {
-            if (DateTime.UtcNow < vendorRetry) return;
+            if (DateTime.UtcNow < vendorRetry) { Diagnostics.Note("Vendor: retry deferred"); return; }
             try
             {
+                Diagnostics.Note("Vendor: checking interface");
                 if (asus == null)
                 {
                     vendorRetry = DateTime.UtcNow.AddMinutes(1);
                     var provider = Type.GetTypeFromProgID("aaHM.acpiHmData2.1", false);
-                    if (provider == null) return;
+                    if (provider == null) { Diagnostics.Note("Vendor: interface absent"); return; }
                     // Only allow the installed out-of-process monitoring server, never an in-proc extension.
                     Guid clsid = provider.GUID, dispatch = new Guid("00020400-0000-0000-C000-000000000046");
                     Marshal.ThrowExceptionForHR(CoCreateInstance(ref clsid, IntPtr.Zero, 4, ref dispatch, out asus));
@@ -140,12 +153,12 @@ namespace GlassMonitor
                         try
                         {
                             var raw = Get(sensor, "current");
-                            if (raw == null || raw == DBNull.Value) continue;
+                            if (raw == null || raw == DBNull.Value) { Diagnostics.Note("Vendor: missing value"); continue; }
                             string name = Convert.ToString(Get(sensor, "name"));
                             result.Add(BoardOrigin.Vendor, "aaHM/" + Get(sensor, "id"), name,
                                 name.EndsWith(" (mV)", StringComparison.OrdinalIgnoreCase), Convert.ToDouble(raw));
                         }
-                        catch (Exception e) { Trace.WriteLine(e.Message); }
+                        catch (Exception e) { Diagnostics.Fault("vendor-row", e); Trace.WriteLine(e.Message); }
                         finally { Release(sensor); }
                     }
                 }
@@ -153,6 +166,7 @@ namespace GlassMonitor
             }
             catch (Exception e)
             {
+                Diagnostics.Fault("vendor", e);
                 Trace.WriteLine(e.Message);
                 Dispose();
                 vendorRetry = DateTime.UtcNow.AddSeconds(30);
@@ -165,6 +179,13 @@ namespace GlassMonitor
             try
             {
                 ScanMonitors(clock.ElapsedMilliseconds, 10000);
+                if (Diagnostics.Active)
+                {
+                    Diagnostics.Note(!desktop ? "Board + vendor skipped: desktop policy not met" :
+                        clock.ElapsedMilliseconds < retryChip ? "Board: error backoff" :
+                        avoidChip ? "Board: another monitor detected; direct access skipped" : "Board: direct enabled");
+                    Diagnostics.Note(libre || open ? "Shared: querying WMI" : "Shared: no compatible provider detected");
+                }
                 if (clock.ElapsedMilliseconds >= retryChip)
                     computer.IsMotherboardEnabled = desktop && !avoidChip;
                 if (clock.ElapsedMilliseconds >= retryChip && computer.IsMotherboardEnabled)
@@ -175,6 +196,7 @@ namespace GlassMonitor
                     if (recovery.Begin(start, blocked, result.RejectedCore, result.HasDirectCore))
                     {
                         // Re-enumerate only the board group. Never merge old and new chip samples.
+                        Diagnostics.Fault("board-reopen");
                         ScanMonitors(start, 2000);
                         computer.IsMotherboardEnabled = false;
                         if (!avoidChip)
@@ -190,6 +212,7 @@ namespace GlassMonitor
             catch (Exception e)
             {
                 Trace.WriteLine(e.Message);
+                Diagnostics.Fault("board-chip", e);
                 retryChip = clock.ElapsedMilliseconds + failureDelay;
                 failureDelay = Math.Min(300000, failureDelay * 2);
                 try { computer.IsMotherboardEnabled = false; }

@@ -9,9 +9,9 @@ using Host = GlassMonitor.HostInstallation;
 
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.4.2.0")]
-[assembly: AssemblyFileVersion("0.4.2.0")]
-[assembly: AssemblyInformationalVersion("0.4.2")]
+[assembly: AssemblyVersion("0.4.5.0")]
+[assembly: AssemblyFileVersion("0.4.5.0")]
+[assembly: AssemblyInformationalVersion("0.4.5")]
 
 namespace GlassMonitor
 {

@@ -1,4 +1,4 @@
-# Glass Monitor 0.4.4 · Windows x64
+# Glass Monitor 0.4.5 · Windows x64
 
 ## 简体中文
 
@@ -11,6 +11,8 @@
 
 右键卡片开启“增强采集”。需要安装时会引导切换到安装版，并单独征求本账户管理员授权，创建按需运行的采集任务。缺少 PawnIO 时部分读数可能缺失。不会自动安装、启动或卸载驱动。关闭开关可停用采集。卸载安装版会询问是否移除共享采集器，并允许保留设置。便携副本需单独删除。
 
+按住 **Shift** 右键点击卡片，松开后左键选择「导出诊断报告…」，选择一个本地 `.txt` 文件。普通右键菜单不变。报告不会自动上传，请先检查内容，再决定是否分享。 更新旧版时请同意更新增强组件以支持原始诊断。
+
 ## English
 
 Extract everything into a private writable folder. The release is unsigned. Compare the download with the official SHA256SUMS.txt.
@@ -22,4 +24,6 @@ Right-click the widget to toggle Always on Top. It is off by default, applies im
 
 Right-click the widget and turn on Enhanced Sensors for guided setup. If needed, switch to the installed app and approve the on-demand host task with the same account. Some readings require PawnIO. The app does not install, start or remove drivers. You can keep your settings when uninstalling. Removing a shared host affects portable copies too. Extracted folders remain yours.
 
-[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.4) · [Releases](https://github.com/whitetea713/GlassMonitor/releases/latest)
+Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload. Accept the optional host update for raw diagnostics.
+
+[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.4.5) · [Releases](https://github.com/whitetea713/GlassMonitor/releases/latest)

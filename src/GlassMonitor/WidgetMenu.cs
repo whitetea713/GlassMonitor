@@ -212,6 +212,7 @@ namespace GlassMonitor
  <MenuItem Header=""GPU"" Tag=""device"" StaysOpenOnClick=""True""/>
  <MenuItem Tag=""mode"" IsCheckable=""True"" StaysOpenOnClick=""True""/>
  <MenuItem Tag=""language"" StaysOpenOnClick=""True""/>
+ <MenuItem Tag=""diagnostics"" Visibility=""Collapsed""/>
  <Separator/>
  <MenuItem Tag=""quit""/>
 </ContextMenu>";
@@ -326,7 +327,8 @@ namespace GlassMonitor
             Option(3).Header = UiLanguage.Text("登录后自动启动", "Launch at Login");
             modeTitle.Text = UiLanguage.Sensors;
             Option(6).Header = UiLanguage.Text("语言", "Language");
-            Option(8).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
+            Option(7).Header = UiLanguage.Text("导出诊断报告…", "Export Diagnostics…");
+            Option(9).Header = UiLanguage.Text("退出小组件", "Quit Glass Monitor");
             var check = Geometry.Parse("M3,9 L7,13 L15,5");
             foreach (MenuItem choice in Option(6).Items)
             {
@@ -365,7 +367,13 @@ namespace GlassMonitor
             controls.Resources[SystemParameters.MenuPopupAnimationKey] = System.Windows.Controls.Primitives.PopupAnimation.None;
             Option(1).Icon = Geometry.Parse("M5,2 H13 M6,2 V7 L3,10 V11 H15 V10 L12,7 V2 M9,11 V16");
             Option(3).Icon = Geometry.Parse("M4,3 H14 Q16,3 16,5 V12 Q16,14 14,14 H4 Q2,14 2,12 V5 Q2,3 4,3 M5,16 H13 M6,9 L9,6 L12,9 M9,6 V11.5");
-            Option(8).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
+            Option(7).Icon = Geometry.Parse("M9,2 V11 M5,7 L9,11 L13,7 M3,11 V15 H15 V11");
+            Option(7).Click += delegate
+            {
+                controls.IsOpen = false;
+                Dispatcher.BeginInvoke(new Action(ExportDiagnostics), DispatcherPriority.ApplicationIdle);
+            };
+            Option(9).Icon = Geometry.Parse("M9,1.8 V8.2 M5.3,4.1 A6.5,6.5 0 1 0 12.7,4.1");
             Option(4).Icon = Geometry.Parse("M3,4 H15 V14 H3 Z M6,2 V4 M9,2 V4 M12,2 V4 M6,14 V16 M9,14 V16 M12,14 V16 M6,7 H12 V11 H6 Z");
             Option(5).Icon = Geometry.Parse("M1.5,9 H5 L7,3 L11,15 L13,9 H16.5");
             var mode = new StackPanel();
@@ -445,7 +453,7 @@ namespace GlassMonitor
 
                 Option(3).IsChecked = AutoRun();
             };
-            Option(8).Click += delegate
+            Option(9).Click += delegate
             {
                 controls.IsOpen = false;
                 Dispatcher.BeginInvoke(new Action(Close), DispatcherPriority.ApplicationIdle);
@@ -607,13 +615,15 @@ namespace GlassMonitor
             Dispatcher.BeginInvoke(new Action(Tone), DispatcherPriority.ApplicationIdle);
         }
 
-        void ShowMenu()
+        void ShowMenu(bool diagnostics)
         {
             if (inMenu)
                 return;
             HideBar();
             if (controls == null)
                 BuildMenu();
+            Option(7).Visibility = diagnostics ? Visibility.Visible : Visibility.Collapsed;
+            Option(7).IsEnabled = !exporting;
             GpuHeader();
             UpdateMode();
             Option(0).IsChecked = locked;

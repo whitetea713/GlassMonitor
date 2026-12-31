@@ -23,6 +23,8 @@ namespace GlassMonitor
         internal bool SwitchToInstalled;
         enum DriverState { Unknown, Missing, Stopped, Running }
 
+        static string DriverSummary() { return "PawnIO=" + Driver(); }
+
         static DriverState Driver()
         {
             try

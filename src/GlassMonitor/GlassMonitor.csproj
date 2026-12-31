@@ -82,11 +82,13 @@
     <Compile Include="CpuMonitor.cs" />
     <Compile Include="CpuTopology.cs" />
     <Compile Include="Display.cs" />
+    <Compile Include="DiagnosticReport.cs" />
     <Compile Include="GpuSelection.cs" />
     <Compile Include="EnhancedClient.cs" />
     <Compile Include="..\Shared\HostInstallation.cs"><Link>Shared\HostInstallation.cs</Link></Compile>
     <Compile Include="GpuMonitor.cs" />
     <Compile Include="GpuAccess.cs" />
+    <Compile Include="..\Shared\Diagnostics.cs"><Link>Shared\Diagnostics.cs</Link></Compile>
     <Compile Include="..\Shared\BoardSlots.cs"><Link>Shared\BoardSlots.cs</Link></Compile>
     <Compile Include="Nvml.cs" />
     <Compile Include="..\Shared\CpuSources.cs"><Link>Shared\CpuSources.cs</Link></Compile>

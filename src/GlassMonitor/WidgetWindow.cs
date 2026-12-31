@@ -59,7 +59,7 @@ namespace GlassMonitor
             MouseRightButtonUp += delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
             {
                 e.Handled = true;
-                ShowMenu();
+                ShowMenu((System.Windows.Input.Keyboard.Modifiers & System.Windows.Input.ModifierKeys.Shift) != 0);
             };
             MouseLeftButtonDown += delegate (object sender, System.Windows.Input.MouseButtonEventArgs e)
             {
@@ -174,6 +174,8 @@ namespace GlassMonitor
                 var now = DateTime.UtcNow;
                 frame = enhanced.Collect(now);
                 now = DateTime.UtcNow;
+                if (link != frame.State && (frame.State != LinkState.Ready || link != LinkState.Initializing))
+                    Diagnostics.Fault("link " + link + " -> " + frame.State);
                 link = frame.State;
                 if (inMenu) UpdateMode();
                 cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");

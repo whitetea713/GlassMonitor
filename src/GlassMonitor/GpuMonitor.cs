@@ -310,7 +310,7 @@ namespace GlassMonitor
                             target.VoltageKey = target.card.PciKey();
                     }
                 }
-                catch { ReleaseGpu(); }
+                catch (Exception e) { Diagnostics.Fault("gpu-poll", e); ReleaseGpu(); }
                 finally
                 {
                     if (Interlocked.CompareExchange(ref gpuState, 0, 1) == 2) ReleaseGpu();

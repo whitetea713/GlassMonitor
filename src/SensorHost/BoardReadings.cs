@@ -100,7 +100,17 @@ namespace GlassMonitor
         // One winner per logical header. Never deduplicate by matching speeds.
         public void Add(BoardOrigin origin, string path, string name, bool voltage, double value)
         {
-            if (string.IsNullOrEmpty(path)) return;
+            if (string.IsNullOrEmpty(path)) { Diagnostics.Note("Board: missing identifier"); return; }
+            if (Diagnostics.Active)
+            {
+                bool mv = origin == BoardOrigin.Vendor && voltage && name != null && name.EndsWith(" (mV)", StringComparison.OrdinalIgnoreCase);
+                int mapped = Identify(mv ? name.Substring(0, name.Length - 5) : name, voltage);
+                if (origin != BoardOrigin.Vendor || mapped >= 0 || voltage || (name != null &&
+                    (name.IndexOf("fan", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("pump", StringComparison.OrdinalIgnoreCase) >= 0)))
+                    Diagnostics.Raw("Board." + origin, name, value, mv ? "mV" : voltage ? "V" :
+                        origin == BoardOrigin.Vendor && mapped < 0 ? "raw" : "rpm",
+                        mapped < 0 ? "not mapped" : "candidate slot=" + mapped);
+            }
             if (voltage && origin == BoardOrigin.Vendor)
             {
                 // Do not infer vendor voltage units or treat VRM input as Vcore.
@@ -112,13 +122,14 @@ namespace GlassMonitor
             if (slot < 0) return;
             if (voltage ? !BoardSlots.ValidCore(value) : !(value >= 0 && value < 30000))
             {
+                Diagnostics.Note("Board: invalid or unavailable; rejected");
                 if (voltage && origin == BoardOrigin.Library) RejectedCore = true;
                 return;
             }
             Sample[] sources;
             if (!slots.TryGetValue(slot, out sources)) slots.Add(slot, sources = new Sample[3]);
             var old = sources[(int)origin];
-            if (old != null && old.Path != path) { old.Ambiguous = true; return; }
+            if (old != null && old.Path != path) { Diagnostics.Note("Board: conflicting paths; ambiguous"); old.Ambiguous = true; return; }
             if (old == null) sources[(int)origin] = new Sample { Name = name, Path = path, Value = value };
         }
 
@@ -126,16 +137,21 @@ namespace GlassMonitor
         {
             foreach (var pair in slots)
             {
-                if (entries.Count >= SensorProtocol.MaxEntries) break;
+                if (entries.Count >= SensorProtocol.MaxEntries) { Diagnostics.Note("Board: frame full"); break; }
                 for (int i = 0; i < pair.Value.Length; i++)
                 {
                     var sample = pair.Value[i];
                     if (sample == null || sample.Ambiguous) continue;
                     bool volts = pair.Key == 0;
-                    if (volts && entries.Exists(e => e.Metric == Metric.CpuVoltage && e.Reading.Valid)) break;
+                    if (volts && entries.Exists(e => e.Metric == Metric.CpuVoltage && e.Reading.Valid))
+                    {
+                        Diagnostics.Note("Board voltage skipped: preferred CPU source valid");
+                        break;
+                    }
                     ushort instance = (ushort)(volts ? BoardSlots.Vcore + i : i * BoardSlots.Stride + pair.Key);
                     entries.Add(new SensorEntry(volts ? Metric.CpuVoltage : Metric.FanSpeed, instance,
                         new Reading(sample.Value, volts ? Unit.Volts : Unit.Rpm, Source.SensorHost, utc)));
+                    if (Diagnostics.Active) Diagnostics.Note("Board selected: " + (BoardOrigin)i + " slot=" + pair.Key);
                     if (trace) Console.WriteLine("{0} | {1} | {2} | {3} | slot={4}", (BoardOrigin)i,
                         sample.Path, sample.Name, sample.Value, instance);
                     break;

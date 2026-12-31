@@ -1,15 +1,15 @@
 # 首次使用 Glass Monitor
 
-[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.4)
+[首页](../README.md) · [English](Getting-started.en.md) · [下载 v0.4.5](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)
 
 适用于 Windows x64 和 .NET Framework 4.8，主要测试环境为 Windows 11。
 
 ## 1. 下载和校验
 
-在 **Assets** 下载 GlassMonitor-0.4.4-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
+在 **Assets** 下载 GlassMonitor-0.4.5-win-x64.zip 和 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt)。Source code 是开发源码。程序尚未签名，校验值用于检查完整性，无法独立证明发布者身份。请在下载目录打开 PowerShell。
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
 ```
 
 将 Hash 与校验文件中的完整值对照，忽略大小写。不同请停止。将 ZIP 完整解压到仅你可写的文件夹。
@@ -30,6 +30,14 @@ Get-FileHash .\GlassMonitor-0.4.4-win-x64.zip -Algorithm SHA256
 3. 确认安装增强组件，再用当前账户确认 UAC。不能改用另一个管理员账户授权。授权取消后基础功能仍可用。增强组件位于 Program Files，通过当前账户专属的按需计划任务运行，通常只需安装时授权。
 4. 若提示缺少 PawnIO、未运行或状态不明，可选「否」继续，或访问[官网](https://pawnio.eu/)了解签名驱动。程序不会自动安装、启动或卸载驱动。即使驱动正常，也无法保证每项硬件都能提供读数。
 5. 等待数秒预热。关闭开关会停止请求数据，保留组件。若持续显示「请检查增强组件」，可关闭再重新开启以检查安装。遇到任务或权限异常时，请勿手动放宽安全设置。
+
+## 导出诊断报告
+
+按住 **Shift** 右键点击卡片，松开后左键选择「导出诊断报告…」，选择一个本地 `.txt` 文件。普通右键菜单不变。报告不会自动上传，请先检查内容，再决定是否分享。
+
+基础模式也能导出。要查看增强传感器的候选值，请先开启增强采集并等待连接。升级用户请退出卡片，运行本版 Install.exe 并同意更新增强组件。旧采集器仍能监控，但不支持原始诊断。采集器未响应时最多等约 4 秒，仍保存可用部分。
+
+报告区分界面快照、实时通道与下一轮原始采样，数值可能稍有不同。candidate 表示候选，published 表示已发布，not mapped 表示没有可靠映射，stale 表示未更新，ambiguous 表示有歧义。未识别的名称显示为 [unlisted]。没有读数不能证明没有该硬件。
 
 ## 常见情况
 

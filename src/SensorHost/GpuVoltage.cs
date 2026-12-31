@@ -38,13 +38,15 @@ namespace GlassMonitor
 
         int Selected(bool desktop)
         {
-            if (!desktop || DateTime.UtcNow < retry) return -1;
+            if (!desktop) { Diagnostics.Note("GPU voltage skipped: desktop policy not met"); return -1; }
+            if (DateTime.UtcNow < retry) { Diagnostics.Note("GPU voltage: error backoff"); return -1; }
             if (DateTime.UtcNow >= rescan)
             {
                 target = Single(Adapter.All());
                 rescan = DateTime.UtcNow.AddSeconds(20);
             }
-            if (target == null || target.Power() != 1) return -1;
+            if (target == null) { Diagnostics.Note("GPU voltage: no unique eligible adapter"); return -1; }
+            if (target.Power() != 1) { Diagnostics.Note("GPU voltage: not active or unknown"); return -1; }
             int key = target.PciKey();
             return key >= 0 && Wanted(key) ? key : -1;
         }
@@ -63,7 +65,7 @@ namespace GlassMonitor
                     computer.IsGpuEnabled = false;
                     active = -1;
                 }
-                if (!stable) return;
+                if (!stable) { Diagnostics.Note(key < 0 ? "GPU voltage: no active request" : "GPU voltage: warming up"); return; }
                 if (!GpuAccess.Current().Desktop || target.Power() != 1 || !Wanted(key)) return;
                 if (!computer.IsGpuEnabled)
                 {
@@ -93,8 +95,12 @@ namespace GlassMonitor
                 ISensor voltage = null;
                 foreach (var s in gpu.Sensors)
                 {
+                    if (Diagnostics.Active && s.SensorType == SensorType.Voltage)
+                        Diagnostics.Raw("GPU.LHM." + s.Index, s.Name, s.Value ?? float.NaN, "V",
+                            s.Name != "GPU Core Voltage" && s.Name != "GPU Core" ? "not mapped" :
+                            !s.Min.HasValue ? "no fresh sample" : !BoardSlots.ValidCore(s.Value ?? float.NaN) ? "invalid" : "candidate");
                     if (s.SensorType != SensorType.Voltage || (s.Name != "GPU Core Voltage" && s.Name != "GPU Core")) continue;
-                    if (voltage != null) return;
+                    if (voltage != null) { Diagnostics.Note("GPU voltage: ambiguous"); return; }
                     voltage = s;
                 }
                 if (voltage == null || !voltage.Min.HasValue || !voltage.Value.HasValue) return;
@@ -105,6 +111,7 @@ namespace GlassMonitor
             }
             catch (Exception e)
             {
+                Diagnostics.Fault("gpu-voltage", e);
                 previous = -1;
                 retry = DateTime.UtcNow.AddSeconds(30);
                 System.Diagnostics.Trace.WriteLine(e.Message);

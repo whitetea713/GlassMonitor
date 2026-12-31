@@ -80,19 +80,31 @@ class Smoke
         Check(clicks == 0 && item.IsChecked == before, "Unexpected menu action");
     }
 
+    static void ClosePopup(ContextMenu menu)
+    {
+        menu.IsOpen = false;
+        var wait = new DispatcherFrame();
+        menu.Dispatcher.BeginInvoke(new Action(delegate { wait.Continue = false; }), DispatcherPriority.ApplicationIdle);
+        Dispatcher.PushFrame(wait);
+    }
+
     static void MenuInput(Window window, ContextMenu menu)
     {
+        bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) != 0;
         window.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Right)
             { RoutedEvent = UIElement.MouseRightButtonUpEvent });
         Check(menu.IsOpen, "Right click on widget should open menu");
         menu.UpdateLayout();
         int count = 0;
-        Check(menu.Items.Count == 9 && menu.Items[2] is Separator && menu.Items[7] is Separator &&
-              (string)((MenuItem)menu.Items[8]).Tag == "quit", "Menu groups and quit action");
+        var export = (MenuItem)menu.Items[7];
+        Check(menu.Items.Count == 10 && menu.Items[2] is Separator && menu.Items[8] is Separator &&
+              (string)((MenuItem)menu.Items[9]).Tag == "quit", "Menu groups and quit action");
+        Check(export.Visibility == (shift ? Visibility.Visible : Visibility.Collapsed) && (string)export.Tag == "diagnostics",
+              "Shift=" + shift + " export=" + export.Visibility + " tag=" + export.Tag);
         foreach (object entry in menu.Items)
         {
             var item = entry as MenuItem;
-            if (item == null) continue;
+            if (item == null || item == export) continue;
             CheckButtons(item);
             count++;
         }
@@ -141,6 +153,7 @@ class Smoke
             if (index == 0) break;
             bool en = index == 2;
             Check((string)((MenuItem)menu.Items[1]).Header == (en ? "Always on Top" : "始终置顶"), "Pin translation");
+            Check((string)export.Header == (en ? "Export Diagnostics…" : "导出诊断报告…"), "Export translation");
             Check((string)language.Header == (en ? "Language" : "语言") && menu.Width == (en ? 258 : 206), "Menu translation");
             Check(((TextBlock)Field(window, "modeStatus")).Text == (en ? "Basic mode" : "基础模式"), "Sensor status translation");
             if (gpu.HasItems)
@@ -157,8 +170,22 @@ class Smoke
         Check(menu.Width == originalWidth, "Restore system language");
         Pin(window, menu, false);
         Check(menu.IsOpen, "Right click closed menu");
+        ClosePopup(menu);
+        var show = type.GetMethod("ShowMenu", Members);
+        show.Invoke(window, new object[]{true});
+        menu.UpdateLayout();
+        Check(menu.IsOpen && export.IsVisible && export.IsEnabled && export.ActualHeight > 0, "Shift menu " + menu.IsOpen + " " + export.Visibility + " " + export.ActualHeight);
+        CheckButtons(export);
+        ClosePopup(menu);
+        show.Invoke(window, new object[]{false});
+        Check(export.Visibility == Visibility.Collapsed, "Shift should not persist");
         menu.IsOpen = false;
-        Console.WriteLine("PASS menu input on {0} items", count);
+        string widget = (string)type.GetMethod("WidgetSnapshot", Members).Invoke(window, null);
+        var build = type.GetMethod("BuildReport", BindingFlags.Static | BindingFlags.NonPublic);
+        string basic = (string)build.Invoke(null, new object[]{widget, false, false});
+        Check(basic.Contains("Enhanced Sensors off") && !basic.Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) &&
+              !basic.Contains("S-1-5-") && !basic.Contains("_luid_") && !basic.Contains("PCI\\"), "Basic report privacy");
+        Console.WriteLine("PASS menu input on {0} items + Shift diagnostics and basic export", count);
     }
 
     [STAThread]

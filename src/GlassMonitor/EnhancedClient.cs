@@ -65,7 +65,7 @@ namespace GlassMonitor
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { if (!closed) requestStart(); }
-                    catch (Exception e) { Trace.WriteLine(e.Message); }
+                    catch (Exception e) { Diagnostics.Fault("host-start", e); Trace.WriteLine(e.Message); }
                     finally { Interlocked.Exchange(ref pending, 0); }
                 });
             }

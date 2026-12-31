@@ -4,7 +4,7 @@
 
 A compact hardware monitor that lives on your Windows desktop. It stays monochrome until you hover. CPU and GPU history show changes over time, while the bars reveal whether a few logical processors are carrying most of the load.
 
-[**Download Windows x64 · v0.4.4 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/GlassMonitor-0.4.4-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
+[**Download Windows x64 · v0.4.5 ZIP**](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/GlassMonitor-0.4.5-win-x64.zip) · [Checksums](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt) · [First run](docs/Getting-started.en.md) · [Changelog](CHANGELOG.md) · [Known limitations](docs/Limitations.en.md)
 
 | On the desktop | On hover |
 | :---: | :---: |
@@ -12,7 +12,7 @@ A compact hardware monitor that lives on your Windows desktop. It stays monochro
 
 *Earlier Windows 11 screenshots with Enhanced Sensors. The current version uses GiB. Available readings depend on your hardware.*
 
-**New in v0.4.4** · The menu no longer includes **Reset Position**. To move the widget, turn off **Lock Position** and drag it with the left mouse button.
+**New in v0.4.5** · Hold Shift and right-click the widget, then choose **Export Diagnostics…**. Review the local text file before sharing. Update the optional sensor host for raw readings.
 
 ## Get started
 

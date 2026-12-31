@@ -1,5 +1,10 @@
 ﻿# 更新日志
 
+## 0.4.5 · Windows x64
+
+- Shift + 右键可导出本地诊断报告。增强采集器 0.4.5 可在下一轮采样中记录候选原始值、筛选原因和近期异常。普通菜单、硬件访问策略及监控协议不变。
+- Shift + right-click to export a local diagnostic report. SensorHost 0.4.5 adds raw candidates from the next regular sample, filtering reasons and recent events. The standard menu, hardware access policies and live protocol are unchanged.
+
 ## 0.4.4 · Windows x64
 
 - 精简右键菜单，移除「移回右上角」。首次启动仍在主屏右上角，保留位置记忆和屏幕越界自动恢复。增强组件沿用 0.4.2。

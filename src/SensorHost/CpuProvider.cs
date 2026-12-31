@@ -49,6 +49,20 @@ namespace GlassMonitor
                 var source = Match(sensor);
                 if (source != null) found[source] = found.ContainsKey(source) ? null : sensor;
             }
+            if (Diagnostics.Active) try
+            {
+                foreach (var s in cpu.Sensors)
+                {
+                    if (s.SensorType != SensorType.Temperature && s.SensorType != SensorType.Power &&
+                        s.SensorType != SensorType.Voltage && s.SensorType != SensorType.Fan) continue;
+                    var source = Match(s);
+                    Diagnostics.Raw("CPU.LHM." + s.Index, s.Name, s.Value ?? float.NaN, s.SensorType.ToString(),
+                        source == null ? "not mapped; freshness unknown" :
+                        found[source] == null ? "ambiguous" : !s.Value.HasValue ? "missing" :
+                        !s.Min.HasValue ? "stale" : !source.Plausible(s.Value.Value) ? "out of range" : "candidate");
+                }
+            }
+            catch (Exception e) { Diagnostics.Fault("cpu-diagnostic", e); }
             var entries = new List<SensorEntry>();
             foreach (var pair in found)
             {
@@ -87,6 +101,7 @@ namespace GlassMonitor
             computer.HardwareAdded += ConfigureHardware;
             using (var board = new BoardProvider(computer))
             using (var publisher = new SensorPublisher(channel))
+            using (var diagnostics = new DiagnosticChannel(channel))
             // A wedged provider cannot outlive the widget indefinitely. Only our own
             // scheduled process exits, never another monitor or a development probe.
             using (var watchdog = lease == null ? null : new Timer(_ => Environment.Exit(4), null, 30000, Timeout.Infinite))
@@ -107,6 +122,7 @@ namespace GlassMonitor
                         // Anchor starts to the monotonic clock. Skip missed slots after a stall.
                         if (stop.WaitOne((int)Math.Max(0, deadline - clock.ElapsedMilliseconds))) break;
                         if (lease != null && !lease.Alive()) break;
+                        if (lease != null) diagnostics.CheckRequest();
                         var now = DateTime.UtcNow;
                         var entries = new List<SensorEntry>(Read(Cpu(computer), now, probe));
                         if (extras)
@@ -114,9 +130,20 @@ namespace GlassMonitor
                             bool desktop = GpuAccess.Current().Desktop;
                             gpu.Append(computer, entries, now, desktop, probe);
                             try { board.Read(desktop).Append(entries, now, probe); }
-                            catch (Exception e) { Trace.WriteLine(e.Message); }
+                            catch (Exception e) { Diagnostics.Fault("board", e); Trace.WriteLine(e.Message); }
                         }
                         publisher.Publish(now, entries.ToArray());
+                        if (Diagnostics.Active)
+                        {
+                            Diagnostics.Note("Sample UTC " + now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture));
+                            foreach (var entry in entries)
+                                Diagnostics.Note("published " + entry.Metric + " " + entry.Reading.Status +
+                                    (entry.Metric == Metric.FanSpeed ? " slot=" + entry.Instance : ""));
+                            foreach (Metric metric in Enum.GetValues(typeof(Metric)))
+                                if (!entries.Exists(e => e.Metric == metric && e.Reading.Valid))
+                                    Diagnostics.Note(metric + " missing: no valid host sample");
+                            diagnostics.Complete();
+                        }
                         if (watchdog != null) watchdog.Change(30000, Timeout.Infinite);
                         long elapsed = clock.ElapsedMilliseconds;
                         deadline = Math.Max(deadline + 1000, (elapsed / 1000 + 1) * 1000);

@@ -40,3 +40,4 @@ enhanced.flag
 *.err
 **/publish/
 **/releases/
+GlassMonitor-Diagnostics-*.txt

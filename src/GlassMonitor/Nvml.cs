@@ -6,6 +6,8 @@ namespace GlassMonitor
     internal sealed class GpuDetails
     {
         public readonly Reading Clock, Temperature, Power, Fan;
+        public int ClockCode, TemperatureCode, PowerCode, FanCode;
+        public uint FanCount;
 
         public GpuDetails(DateTime utc, double ghz, double celsius, double watts, double rpm)
         {
@@ -54,23 +56,27 @@ namespace GlassMonitor
             retryAfter = DateTime.UtcNow.AddSeconds(30);
         }
 
-        double ReadFans()
+        double ReadFans(out int code, out uint count)
         {
+            code = -1;
+            count = 0;
             if (fanApiMissing) return double.NaN;
             try
             {
-                uint n;
-                if (nvmlDeviceGetNumFans(handle, out n) != 0 || n == 0 || n > 32) return double.NaN;
+                code = nvmlDeviceGetNumFans(handle, out count);
+                uint n = count;
+                if (code != 0 || n == 0 || n > 32) return double.NaN;
                 double sum = 0;
                 for (uint i = 0; i < n; i++)
                 {
                     var fan = new FanSpeed { Version = (1u << 24) | (uint)Marshal.SizeOf(typeof(FanSpeed)), Index = i };
-                    if (nvmlDeviceGetFanSpeedRPM(handle, ref fan) != 0 || fan.Speed >= 30000) return double.NaN;
+                    code = nvmlDeviceGetFanSpeedRPM(handle, ref fan);
+                    if (code != 0 || fan.Speed >= 30000) return double.NaN;
                     sum += fan.Speed;
                 }
                 return sum / n;
             }
-            catch (EntryPointNotFoundException) { fanApiMissing = true; return double.NaN; }
+            catch (EntryPointNotFoundException) { code = -1; fanApiMissing = true; return double.NaN; }
         }
 
         public GpuDetails Read(Adapter card, int state, int nvidiaCount)
@@ -104,11 +110,15 @@ namespace GlassMonitor
                 int c = nvmlDeviceGetClockInfo(handle, 0, out clock);
                 int t = nvmlDeviceGetTemperature(handle, 0, out heat);
                 int p = nvmlDeviceGetPowerUsage(handle, out power);
+                int fanCode;
+                uint fans;
                 var values = new GpuDetails(DateTime.UtcNow,
                     c == 0 && clock > 0 && clock < 10000 ? clock / 1000.0 : double.NaN,
                     t == 0 && heat < 150 ? heat : double.NaN,
                     p == 0 && power < 3000000 ? power / 1000.0 : double.NaN,
-                    ReadFans());
+                    ReadFans(out fanCode, out fans)) {
+                        ClockCode = c, TemperatureCode = t, PowerCode = p, FanCode = fanCode, FanCount = fans
+                    };
                 if (!values.Clock.Valid && !values.Temperature.Valid && !values.Power.Valid && !values.Fan.Valid)
                     BackOff();
                 return values;

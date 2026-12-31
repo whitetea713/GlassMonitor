@@ -17,7 +17,7 @@ function Invoke-TestInstaller([string]$file, [string]$language) {
 try {
     Invoke-TestInstaller $setup en
     $entry = Get-ItemProperty $key
-    if ($entry.DisplayVersion -ne '0.4.4' -or $entry.UninstallString -ne ('"'+$dir+'\unins000.exe"')) {throw 'Uninstall registration'}
+    if ($entry.DisplayVersion -ne '0.4.5' -or $entry.UninstallString -ne ('"'+$dir+'\unins000.exe"')) {throw 'Uninstall registration'}
     if (!(Test-Path $link) -or (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne "$dir\GlassMonitor.exe") {throw 'Start shortcut'}
     if (Test-Path "$dir\portable.flag") {throw 'Installed portable flag'}
     foreach ($f in Get-ChildItem "$stage\Installed" -Recurse -File) {

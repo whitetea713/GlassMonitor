@@ -1,15 +1,15 @@
 # Your first run
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.4](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.4)
+[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.5](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)
 
 Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
 
 ## 1. Verify the download
 
-Under **Assets** download GlassMonitor-0.4.4-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.4/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
+Under **Assets** download GlassMonitor-0.4.5-win-x64.zip and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
 
 ```powershell
-Get-FileHash .\GlassMonitor-0.4.4-win-x64.zip -Algorithm SHA256
+Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256
 ```
 
 Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.
@@ -42,6 +42,14 @@ Drag with the left mouse button. Right-click the widget to open the menu, then l
 3. Approve the optional host and UAC under the same account. Another administrator account cannot approve on your behalf. Cancellation leaves basic readings available. The host lives in Program Files and uses an on-demand task shared across copies under your account.
 4. If PawnIO is missing, stopped or cannot be checked, choose No to keep using the widget without it, or visit the [official website](https://pawnio.eu/) to learn about the signed driver. The app does not install, start or remove drivers. Even with a driver, readings depend on the hardware.
 5. Allow a few seconds for initialization. Turning the switch off stops requests without removing the host.
+
+## Export diagnostics
+
+Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload.
+
+Basic mode works too. For raw candidates enable Enhanced Sensors and wait for a connection. When upgrading, quit the widget, run Install.exe and accept the optional host update. An older host can still monitor sensors. If there is no reply within about four seconds, the widget saves the available details.
+
+Widget, live channel and next-sample values can differ. Candidates may be filtered before publication. Unrecognized labels appear as [unlisted]. A missing value does not establish that the device is absent.
 
 ## Troubleshooting
 
