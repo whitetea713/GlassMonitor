@@ -1,72 +1,87 @@
-# Your first run
+# Glass Monitor user guide
 
-[Home](../README.en.md) · [简体中文](Getting-started.md) · [Download v0.4.6-preview.1](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.6-preview.1)
+[Home](../README.en.md) · [简体中文](Getting-started.md)
 
-Use Windows x64 with .NET Framework 4.8. Most testing has been on Windows 11.
+Windows x64 with .NET Framework 4.8 is required. Most testing has been on Windows 11.
 
-## 1. Verify the download
+## Download and install
 
-Under **Assets** download **GlassMonitor-Setup.exe** or the portable ZIP and [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.6-preview.1/SHA256SUMS.txt). The source archives are for developers. Open PowerShell in the download folder.
+1. [Download Glass Monitor](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe) and save **GlassMonitor-Setup.exe**. Use this same file for installation and updates. No extraction is needed. Already installed? Follow the [update steps](#update).
+2. [Verify the file](#verify), double-click it and follow the wizard. Setup installs for your account without elevation. Launch at Login is off by default.
+3. The widget first appears in the upper-right corner of the primary display. If you do not see it, search for **Glass Monitor** in Start. Basic monitoring works without PawnIO.
+
+<a name="verify"></a>
+### Verify the download
+
+The installer is unsigned and Windows may display a SmartScreen warning. Confirm that you downloaded it from this project's [GitHub release](https://github.com/whitetea713/GlassMonitor/releases/latest). If Windows policy blocks the file, keep protections enabled and note the message.
+
+Open PowerShell in the download folder and run the command below. If your browser added a number to the filename, use the actual filename.
 
 ```powershell
 Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
-# Portable
-# Get-FileHash .\GlassMonitor-0.4.6-preview.1-win-x64.zip -Algorithm SHA256
 ```
 
-Compare the entire hash, ignoring case. Stop if it differs. The release is unsigned. Checksums verify integrity but cannot independently establish publisher identity.
+Compare the entire hash with the installer SHA-256 in the matching release notes. Ignore case. Stop if they differ. The checksum verifies integrity but cannot independently establish publisher identity.
 
-## 2. Open the widget
+**v0.4.5 installer** · `689b7539cc50a4803c42bd08007add5c93a270fef30d1a7f26fbd0a09bbea9e9`
 
-Run the EXE directly. For the portable ZIP, extract everything into a private writable folder.
+<a name="update"></a>
+## Update or uninstall
 
-- **GlassMonitor-Setup.exe** (or Install.exe in the ZIP) installs for your account and adds a Start shortcut without elevation. Launch at Login is off by default.
-- **GlassMonitor.exe** runs portably. Keep portable.flag. Portable startup does not install a host, shortcut or uninstall entry.
+- **Update** · Download the latest installer from the project homepage. Right-click the widget, choose **Quit Glass Monitor**, then run **GlassMonitor-Setup.exe**. Setup updates in place and keeps the widget position, login preference and other settings. A compatible older sensor host may prompt for a separate update. There are no background downloads.
+- **Uninstall** · Quit the widget. Open Windows Settings → Apps → Installed apps and uninstall **Glass Monitor**. If a shared host is installed, confirm its removal and approve UAC to continue. Other portable copies will lose that host. Setup removes the installed app's login entry and offers to keep or delete settings. PawnIO and portable folders remain.
+- **Settings** · The installed app uses `%LocalAppData%\GlassMonitor`. Direct downgrades are unsupported.
 
-Drag with the left mouse button. Right-click the widget to open the menu, then left-click to choose. Switches leave the menu open. Click outside to dismiss it.
+## Everyday use
 
-**Language** changes the interface immediately. System Default follows the Windows display language at startup. Simplified Chinese displays Chinese. English and all unsupported languages use English. To switch from Chinese, choose **语言 → English**.
+Drag with the left mouse button. Right-click to open the menu, then left-click to select an item. Switches leave the menu open. Click outside to dismiss it. Only one copy runs per Windows session.
 
-| Menu item | Action |
+| Menu item | What it does |
 | --- | --- |
-| Lock Position | Lock or unlock the widget position |
-| Always on Top | Keep the widget above regular windows. Off by default. Changes apply immediately and persist across restarts. Exclusive full-screen apps may cover the widget. |
-| Launch at Login | Start at sign-in using the current path |
-| GPU → Automatic | Choose automatically or pick an adapter by name |
-| Enhanced Sensors | Connect to the optional sensor host |
-| Language | System Default, 简体中文 or English |
-| Quit Glass Monitor | Reopen from Start or your portable folder |
+| Lock Position | Prevent accidental dragging. Unlock to move the widget again |
+| Always on Top | Keep the widget above ordinary windows. Off by default. Exclusive full-screen apps may cover it |
+| GPU → Automatic | Select an adapter based on activity and power state, or pick one by name |
+| Launch at Login | Start at sign-in. Off by default |
+| Enhanced Sensors | Connect to the optional sensor host or start setup |
+| Language | Switch immediately between English, 简体中文 and System Default. Unsupported languages fall back to English |
+| Quit Glass Monitor | Exit the widget. Open it again from Start |
 
-## 3. Optional enhanced sensors
+To switch from Chinese, select **语言 → English**.
 
-1. Turn on **Enhanced Sensors** in the widget menu. An existing usable host connects directly. If one is missing, the portable copy asks before switching to an installed copy. Choose No to stay portable.
-2. Follow setup. If prompted, import the adjacent portable settings and its matching login entry. Existing installed preferences take priority. The guided flow switches to the installed copy.
-3. Approve the optional host and UAC under the same account. Another administrator account cannot approve on your behalf. Cancellation leaves basic readings available. The host lives in Program Files and uses an on-demand task shared across copies under your account.
-4. If PawnIO is missing, stopped or cannot be checked, choose No to keep using the widget without it, or visit the [official website](https://pawnio.eu/) to learn about the signed driver. The app does not install, start or remove drivers. Even with a driver, readings depend on the hardware.
-5. Allow a few seconds for initialization. Turning the switch off stops requests without removing the host.
+## Optional enhanced sensors
 
-## Export diagnostics
-
-Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload.
-
-Basic mode works too. For raw candidates enable Enhanced Sensors and wait for a connection. Raw diagnostics require host 0.4.5 or later. If offline, the report checks version, task state, communication and recent matching Windows Code Integrity events separately. A failed check still leaves the other results available. Keep system protections enabled.
-
-Widget, live channel and next-sample values can differ. Candidates may be filtered before publication. Unrecognized labels appear as [unlisted]. A missing value does not establish that the device is absent.
+1. Right-click the widget and turn on **Enhanced Sensors**. If a usable host is already installed for this account, the widget connects to it.
+2. For a new host, approve UAC with the **current Windows account**. Cancelling leaves basic monitoring available. The host lives in Program Files and runs through an on-demand task for your account. Turning the switch off stops requests and keeps the host installed.
+3. If PawnIO is missing, stopped or cannot be checked, choose **No** to continue or visit the [PawnIO website](https://pawnio.eu/) to learn about the driver. Glass Monitor will not install, start or remove it automatically.
+4. Give the sensors a few seconds to initialize. Temperature, power, voltage and fan readings depend on hardware, drivers, permissions and power state.
 
 ## Troubleshooting
 
-- **Offline** — after 20 seconds, reopen the menu, note the status and Shift + right-click to export diagnostics. Do not edit its action or relax permissions. [Known limitations](Limitations.en.md)
+| Symptom | What to check |
+| --- | --- |
+| No second widget | Check other displays and running copies. Quit the previous copy before switching between installed and portable modes |
+| GPU asleep or partial readings | Check the GPU submenu. Laptops and systems with unknown power state use conservative monitoring even with manual selection |
+| Missing fan speeds | The motherboard or firmware may manage cooling. Only identifiable readings appear. A missing value does not mean the fan has stopped. A known stopped fan can show 0 RPM |
+| Host stays offline | Wait about 20 seconds, reopen the menu and check the status. Export diagnostics as described below. Keep system protections and task permissions intact |
+| Portable preferences disappear | Check that the folder is writable, `portable.flag` is present and you opened the intended copy |
 
-- **No second window** — only one copy runs per session. Check other monitors or quit the previous copy.
-- **Missing temperatures or fan speeds** — some readings require compatible hardware, permissions and an existing driver. Values may be blank or hidden. A confirmed stopped fan can show 0 RPM.
-- **Sleeping GPU** — laptops and systems with uncertain power status use passive readings. Manual selection preserves these restrictions.
-- **Settings do not stick** — check the folder is writable and contains portable.flag. Without it, settings go to `%LocalAppData%\GlassMonitor`.
+## Export diagnostics
 
-## Upgrade or remove
+Hold **Shift** and right-click the widget, then left-click **Export Diagnostics…**. Choose a local TXT file. This works in basic mode too. Reports are never uploaded automatically. Review the text before sharing and keep device IDs and personal paths private.
 
-- **Installed update** · Download and verify [Preview](https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md). Run GlassMonitor-Setup.exe and confirm closing the installed widget to reopen it after setup. Quit manually if prompted. Setup keeps settings and may offer an update for a compatible older host. Preview and stable share one installation. See [rollback instructions](Preview.md).
-- **Portable update** · Quit and replace the package files in the same location, keeping Glass.ini, Glass.ini.gpu, Glass.ini.mode and Glass.ini.language. Disable Launch at Login before moving folders. To migrate an older version, put those files beside the new Install.exe before installing. Only a startup entry pointing at the adjacent portable executable can be migrated.
-- **Installed removal** · Quit and select Glass Monitor under Windows Settings → Apps → Installed apps → Uninstall. If a shared host is present, removal needs confirmation and UAC. Other portable copies lose access to that host. Choose whether to keep installed settings. Only a login entry pointing at the installed widget is removed.
-- **Portable removal** · Disable Launch at Login, quit and delete the extracted folder. Installed copies do not remove downloaded or portable files. Legacy standalone hosts can also be removed with their original EnhancedSetup.exe.
+Raw sensor data requires host 0.4.5 or later. With Enhanced Sensors connected, export requests the next sample and waits about four seconds for a response. The widget snapshot, live channel and next sample can differ in time. A candidate may be filtered before publication. Unrecognized names appear as `[unlisted]`.
 
-Installed preferences live in `%LocalAppData%\GlassMonitor`. Redact hardware IDs and user paths before sharing diagnostics.
+<a name="portable"></a>
+## Other download options
+
+For portable use, download the [v0.4.5 ZIP](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/GlassMonitor-0.4.5-win-x64.zip). The v0.4.5 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt) covers the ZIP only.
+
+1. Run `Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256` in the download folder. Verify the hash and extract all files to a private writable folder.
+2. Open **GlassMonitor.exe** directly. Keep `portable.flag` so your settings stay with the app. You can leave `Install.exe` unused.
+3. To switch to an installed copy, run `Install.exe` inside the portable folder and confirm migration. Enabling Enhanced Sensors without an existing host also offers this switch. Choose **No** to stay portable. Existing installed preferences take priority. Only a login entry pointing to the adjacent portable app can migrate.
+
+**Portable update** · Quit the widget. Replace the package files in the same directory, keeping `Glass.ini`, `Glass.ini.gpu`, `Glass.ini.mode` and `Glass.ini.language`. Disable Launch at Login before moving folders.
+
+**Portable removal** · Disable Launch at Login, quit and delete the extracted folder. Remove a separately installed host through the installed app's uninstaller or its original legacy setup tool.
+
+[Known limitations](Limitations.en.md) · [Privacy](../PRIVACY.md#privacy-and-local-data)
