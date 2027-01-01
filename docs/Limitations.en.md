@@ -1,4 +1,4 @@
-# Known limitations in v0.4.6-preview.2
+# Known limitations in v0.5.0
 
 Fan diagnostics cover channels exposed during regular sampling. A laptop or compact PC may control cooling at the system level. An empty GPU fan list gives no evidence that a fan has stopped. NVML expected RPM can differ from a board tachometer reading. Diagnostics do not activate a sleeping GPU. An older, unauthorized or offline host may leave out enhanced details.
 

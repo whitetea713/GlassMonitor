@@ -4,7 +4,7 @@
 
 ## 发行包
 
-运行 packaging\Build.ps1 生成统一 ZIP 和 SHA-256 校验清单。打包脚本从 NuGet 下载固定版本的 Inno Setup 工具并验证 SHA-256。安装版与便携版使用同一客户端源码，分别嵌入对应引导工具的哈希。开发构建不携带发行包哈希，不能自动调用安装工具。详见[部署说明](Deployment.md)。
+运行 packaging\Build.ps1 生成独立安装程序、便携 ZIP 和 SHA-256 校验清单。打包脚本从 NuGet 下载固定版本的 Inno Setup 工具并验证 SHA-256。安装版与便携版使用同一客户端源码，分别嵌入对应引导工具的哈希。开发构建不携带发行包哈希，不能自动调用安装工具。详见[部署说明](Deployment.md)。
 
 ## 构建
 
@@ -59,7 +59,9 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 | App.cs / AssemblyInfo.cs | 单实例、启动与版本 |
 | WidgetWindow.cs | 窗口生命周期、悬停、采样节拍 |
 | WidgetRenderer.cs | 图表、文字、缺数据时的布局 |
-| WidgetMenu.cs | 菜单、开关和显卡选择 |
+| MonitorSnapshot.cs / WidgetState.cs | 采集快照、显示状态和最近 60 个样本的历史 |
+| WidgetMotion.cs / HistoryTrace.cs | 曲线滚动、核心柱与圆环动画。动画插值不会写回采样历史 |
+| WidgetMenu.cs / MenuPages.cs / MenuMotion.cs | 菜单命令、GPU 和语言切页、开合与开关动画 |
 | Display.cs / Backdrop.cs | 工作区、DPI、避让和系统玻璃 |
 | CpuTopology.cs / CoreBars.cs | 逻辑核心、分组、柱状图和提示 |
 | CpuMonitor.cs / GpuMonitor.cs / GpuSelection.cs / Adapters.cs | Windows 计数器与显卡识别 |
@@ -72,6 +74,9 @@ Readings.cs 中的 Reading 保存数值、单位、来源、有效状态及 UTC 
 
     .\build.cmd basic
     .\tests\Smoke.ps1
+    .\tests\WidgetReplay.ps1
+
+WidgetReplay 先在无窗口环境下回放模拟采集快照，再验证 WPF 绘制、45 点可见窗口、核心柱与 CPU 曲线同步、菜单反向动画以及静止停帧。
 
 在支持上述 NVML 读数的台式机上，可运行 .\tests\Smoke.ps1 -RequireNvml 强制检查频率、温度与功耗。有可用 GPU 性能计数器且预计仅能被动采集时，使用 -ExpectPassive 检查回退。默认测试也会验证电源策略、停转、缺失和过期状态。
 

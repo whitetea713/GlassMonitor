@@ -6,12 +6,12 @@ $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
 $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 $lines = @(Get-Content "$release\SHA256SUMS.txt")
-$version = '0.4.6-preview.2'
-$numeric = '0.4.5.102'
+$version = '0.5.0'
+$numeric = '0.5.0.0'
 $standalone = Join-Path $release 'GlassMonitor-Setup.exe'
 if ($lines.Count -ne 2 -or @(Get-ChildItem $release -File).Count -ne 3) { throw 'Expected ZIP, installer and checksums' }
 if ($lines -notcontains ((Get-FileHash $standalone).Hash + '  GlassMonitor-Setup.exe')) { throw 'Bad installer checksum' }
-if ([version]$numeric -le [version]'0.4.5.101' -or [version]$numeric -ge [version]'0.4.6.0') { throw 'Bad preview order' }
+if ($numeric -ne "$version.0" -or [version]$numeric -le [version]'0.4.5.102') { throw 'Bad stable version or upgrade order' }
 function Assert-ReleaseVersion([string]$path, [string]$product, [string]$fileVersion) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
     if ($info.ProductVersion -ne $product -or $info.FileVersion -ne $fileVersion -or

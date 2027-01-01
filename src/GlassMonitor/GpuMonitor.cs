@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -10,7 +10,7 @@ namespace GlassMonitor
         // Basic mode uses Windows GPU counters on every device.
         [DllImport("pdh.dll", CharSet = CharSet.Unicode)]
         static extern uint PdhGetFormattedCounterArrayW(IntPtr c, uint flags, ref int bytes, out int count, IntPtr buffer);
-        class Passive : ICollector<Frame[]>
+        class Passive : ICollector<GpuFrame[]>
         {
             IntPtr q, engine, dedicated, shared;
             Adapter[] cards = new Adapter[0];
@@ -90,7 +90,7 @@ namespace GlassMonitor
                 }
             }
 
-            public Frame[] Collect(DateTime utc)
+            public GpuFrame[] Collect(DateTime utc)
             {
                 bool refresh = Interlocked.Exchange(ref reset, 0) != 0;
                 if (refresh) { Close(); reopen = DateTime.MinValue; }
@@ -103,13 +103,13 @@ namespace GlassMonitor
                     cards = next;
                 }
 
-                var frames = new Frame[cards.Length];
+                var frames = new GpuFrame[cards.Length];
                 int awake = 0;
                 for (int i = 0; i < cards.Length; i++)
                 {
                     Adapter c = cards[i];
                     bool uma = c.Integrated || c.Dedicated <= 0;
-                    frames[i] = new Frame
+                    frames[i] = new GpuFrame
                     {
                         card = c,
                         power = c.Power(),
@@ -180,7 +180,7 @@ namespace GlassMonitor
                 return frames;
             }
 
-            void ReadMemory(Frame[] frames, bool unified, DateTime utc)
+            void ReadMemory(GpuFrame[] frames, bool unified, DateTime utc)
             {
                 if (!Array.Exists(frames, f => !f.asleep && f.unified == unified)) return;
                 Values(unified ? shared : dedicated, delegate (IntPtr instance, double n)
@@ -195,68 +195,8 @@ namespace GlassMonitor
 
         readonly Passive passive = new Passive();
         readonly Nvml nvml = new Nvml();
-        int missingFanTicks;
-        readonly Fan gpuFan = new Fan { name = "GPU" };
-        readonly System.Collections.Generic.SortedDictionary<int, Fan> boardFans =
-            new System.Collections.Generic.SortedDictionary<int, Fan>();
-
-        readonly System.Collections.Generic.List<int> expiredFans = new System.Collections.Generic.List<int>();
-
-        // A pump header can report zero even when no pump is connected.
-        readonly System.Collections.Generic.HashSet<int> activePumps = new System.Collections.Generic.HashSet<int>();
-
-        // Retain only the last immutable input for the on-demand display explanation.
-        SensorSnapshot displayedFanFrame;
-        void UpdateFans(SensorSnapshot frame, DateTime utc, GpuDetails details)
-        {
-            displayedFanFrame = frame;
-            if (details != null && details.Fan.At(utc).Valid)
-            {
-                gpuFan.speed = details.Fan.Value;
-                missingFanTicks = 0;
-            }
-            else
-            {
-                gpuFan.speed = double.NaN;
-                if (missingFanTicks < 25) missingFanTicks++;
-            }
-            bool showGpu = !double.IsNaN(gpuFan.speed) || (fansShown.Contains(gpuFan) && missingFanTicks < 25);
-            if (frame != null)
-            {
-                foreach (var fan in boardFans.Values) fan.speed = double.NaN;
-                foreach (var entry in frame.Entries)
-                {
-                    int slot = BoardSlots.Header(entry.Instance);
-                    var r = entry.Reading.At(utc);
-                    if (entry.Metric != Metric.FanSpeed || slot == 0 || r.Source != Source.SensorHost ||
-                        r.Unit != Unit.Rpm || !r.Valid || r.Value < 0 || r.Value >= 30000) continue;
-                    if (slot >= 400)
-                    {
-                        if (r.Value > 0) activePumps.Add(slot);
-                        else if (!activePumps.Contains(slot)) continue;
-                    }
-                    Fan fan;
-                    if (!boardFans.TryGetValue(slot, out fan))
-                        boardFans.Add(slot, fan = new Fan { name = BoardSlots.Label(slot) });
-                    fan.speed = r.Value;
-                    fan.lastSeen = r.TimestampUtc;
-                }
-                expiredFans.Clear();
-                foreach (var pair in boardFans)
-                    if (utc - pair.Value.lastSeen > Reading.Lifetime || utc < pair.Value.lastSeen)
-                        expiredFans.Add(pair.Key);
-                foreach (var id in expiredFans) boardFans.Remove(id);
-            }
-            fansShown.Clear();
-            foreach (var pair in boardFans)
-            {
-                if (showGpu && pair.Key >= 300) { fansShown.Add(gpuFan); showGpu = false; }
-                fansShown.Add(pair.Value);
-            }
-            if (showGpu) fansShown.Add(gpuFan);
-        }
-        Frame[] devices = new Frame[0];
-        Frame current;
+        GpuFrame[] devices = new GpuFrame[0];
+        GpuFrame current;
         string chosen = "";
         readonly GpuSelection selection = new GpuSelection();
         GpuAccess.Profile profile;
@@ -292,7 +232,7 @@ namespace GlassMonitor
             var requested = chosen;
             ThreadPool.QueueUserWorkItem(delegate
             {
-                Frame[] next = null;
+                GpuFrame[] next = null;
                 var supply = new GpuAccess.Profile(0, 255, 255, 1);
                 try
                 {
@@ -355,66 +295,25 @@ namespace GlassMonitor
         void SelectCard(bool manual)
         {
             var best = selection.Select(devices, current, chosen, profile, manual);
-            bool changed = !GpuSelection.Same(current, best);
             current = best;
             if (enhanced != null) enhanced.SelectGpu(current == null ? -1 : current.VoltageKey);
+            bool wasAsleep = state.Asleep;
+            bool changed = state.SelectGpu(current, DateTime.UtcNow);
+            if (changed || wasAsleep != state.Asleep)
+            {
+                double now = MotionTime;
+                gpuTrace.Update(state.Graphics, state.Samples, now, false, false);
+                videoRing.SetTarget(state.Vram, state.VramMax, now, false);
+                InvalidateVisual();
+            }
             if (changed)
             {
-                fansShown.Remove(gpuFan);
-                gpuVoltage = double.NaN;
-                missingFanTicks = 0;
-                for (int i = 0; i < 60; i++)
-                    graphics[i] = -1;
-                gpuGHz = double.NaN;
-                temp = power = "";
-                vram = vramMax = 0;
-                showVram = current != null && !current.asleep;
+                showVram = state.HasGpu && !state.Asleep;
                 memoryWait = 0;
-                Video(DateTime.UtcNow, null);
-            }
-
-            if (current != null && current.asleep)
-            {
-                fansShown.Remove(gpuFan);
-                gpuFan.speed = gpuVoltage = double.NaN;
-                gpuGHz = double.NaN;
-                temp = power = "";
-                vramMax = 0;
-                graphics[59] = -1;
             }
 
             if (inMenu && controls != null)
                 GpuHeader();
-            if (changed)
-                InvalidateVisual();
-        }
-
-        void Video(DateTime utc, SensorSnapshot snapshot)
-        {
-            graphics[59] = -1;
-            gpuGHz = double.NaN;
-            temp = power = "";
-            var details = current == null || current.asleep ? null : current.details;
-            if (details != null)
-            {
-                gpuGHz = details.Clock.At(utc).Value;
-                if (details.Temperature.At(utc).Valid) temp = Math.Round(details.Temperature.Value) + "°C";
-                if (details.Power.At(utc).Valid) power = Math.Round(details.Power.Value) + " W";
-            }
-            UpdateFans(snapshot, utc, details);
-            gpuVoltage = snapshot == null || current == null || current.power != 1 ? double.NaN :
-                BoardSlots.Voltage(snapshot, Metric.GpuVoltage, current.VoltageKey, utc);
-            vramMax = 0;
-            vram = 0;
-            var f = current;
-            if (f == null || f.asleep)
-                return;
-            if (f.Usage.At(utc).Valid) graphics[59] = f.Usage.Value;
-            if (f.Used.At(utc).Valid && f.Limit.At(utc).Valid && f.Limit.Value > 0)
-            {
-                vram = f.Used.Value;
-                vramMax = f.Limit.Value;
-            }
         }
     }
 }

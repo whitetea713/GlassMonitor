@@ -50,19 +50,19 @@ namespace GlassMonitor
 
         void DescribeFanDisplay(StringBuilder b)
         {
-            b.AppendLine("[Fan display] visible=" + fansShown.Count);
+            b.AppendLine("[Fan display] visible=" + state.Fans.Count);
             b.AppendLine(UiLanguage.Text("接口返回风扇数量 0 只表示未枚举到。0 rpm 表示该通道报告零转速。独显和整机风扇可能来自不同接口。",
                 "A fan count of 0 means none were reported. A 0 rpm reading belongs to a channel. System fans may use a separate interface."));
-            foreach (var fan in fansShown)
+            foreach (var fan in state.Fans)
                 b.AppendLine(fan.name + " " + Number(fan.speed) + " rpm" +
-                    (fan == gpuFan ? " | NVML group" : " | SensorHost") +
+                    (fan == state.GpuFan ? " | NVML group" : " | SensorHost") +
                     (double.IsNaN(fan.speed) ? " | temporarily unavailable" : ""));
-            if (displayedFanFrame == null) return;
-            foreach (var item in displayedFanFrame.Entries)
+            if (state.DisplayedFanFrame == null) return;
+            foreach (var item in state.DisplayedFanFrame.Entries)
             {
                 if (item.Metric != Metric.FanSpeed) continue;
                 int slot = BoardSlots.Header(item.Instance);
-                if (slot >= 400 && item.Reading.Valid && item.Reading.Value == 0 && !activePumps.Contains(slot))
+                if (slot >= 400 && item.Reading.Valid && item.Reading.Value == 0 && !state.PumpActive(slot))
                     b.AppendLine(BoardSlots.Label(slot) + " 0 rpm | " + BoardSource(item.Instance) +
                         " | hidden: unconfirmed pump header");
             }
@@ -82,21 +82,21 @@ namespace GlassMonitor
                 "Local diagnostics. Review before sharing. Unlisted names are hidden."));
             b.AppendLine("[Widget] " + (Installed ? "installed" : "portable") +
                 " | Enhanced=" + (enhanced == null ? "off" : link.ToString()));
-            b.AppendLine("CPU threads=" + bars.Length + " load=" + (cpu[59] < 0 ? "N/A" : Number(cpu[59])) +
-                "% GHz=" + Number(cpuGHz) + " Celsius=" + cpuT + " Watts=" + cpuW + " Vcore=" + Number(cpuVoltage));
-            b.AppendLine("RAM GiB=" + Number(ram) + "/" + Number(ramMax));
+            b.AppendLine("CPU threads=" + bars.Length + " load=" + (state.Cpu[59] < 0 ? "N/A" : Number(state.Cpu[59])) +
+                "% GHz=" + Number(state.CpuGHz) + " Celsius=" + F(state.CpuTemperature, "0") + " Watts=" + F(state.CpuPower, "0") + " Vcore=" + Number(state.CpuVoltage));
+            b.AppendLine("RAM GiB=" + Number(state.Ram) + "/" + Number(state.RamMax));
             b.AppendLine("GPU selection=" + (chosen.Length == 0 ? "automatic" : "manual") +
                 " desktopEligible=" + profile.Desktop + " economy=" + profile.Economy);
             foreach (var device in devices)
                 b.AppendLine((device == current ? "* " : "  ") + Model(device.card.Name) +
                     " vendor=" + (device.card.Vendor == 1 ? "NVIDIA" : device.card.Vendor == 2 ? "AMD" :
-                    device.card.Vendor == 3 ? "Intel" : "other") + " " + device.Mode + " " + CardStatus(device));
+                    device.card.Vendor == 3 ? "Intel" : "other") + " " + CardMode(device) + " " + CardStatus(device));
             if (current == null) b.AppendLine("GPU: no adapter selected");
             else
             {
                 AddReading(b, "GPU load", current.Usage, now);
                 AddReading(b, "GPU memory", current.Used, now);
-                b.AppendLine("GPU voltage=" + Number(gpuVoltage) + " V");
+                b.AppendLine("GPU voltage=" + Number(state.GpuVoltage) + " V");
                 var d = current.details;
                 if (current.asleep) b.AppendLine("NVML skipped: adapter sleeping");
                 else if (d == null) b.AppendLine("NVML skipped: " + (current.NvmlSkip ?? "no sample"));

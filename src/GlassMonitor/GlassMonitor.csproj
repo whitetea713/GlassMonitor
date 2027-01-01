@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
@@ -101,7 +101,13 @@
     <Compile Include="LocalizedDialog.cs" />
     <Compile Include="..\Shared\UiLanguage.cs"><Link>Shared\UiLanguage.cs</Link></Compile>
     <Compile Include="WidgetMenu.cs" />
+    <Compile Include="MenuMotion.cs" />
+    <Compile Include="MenuPages.cs" />
+    <Compile Include="HistoryTrace.cs" />
+    <Compile Include="WidgetMotion.cs" />
     <Compile Include="WidgetRenderer.cs" />
+    <Compile Include="MonitorSnapshot.cs" />
+    <Compile Include="WidgetState.cs" />
     <Compile Include="WidgetWindow.cs" />
     <None Include="Glass.manifest" />
     <EmbeddedResource Include="$(CompanionHash)" Condition="'$(CompanionHash)' != ''">

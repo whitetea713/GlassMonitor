@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -112,64 +113,36 @@ namespace GlassMonitor
             DrawRun(u, new Point(x + n.Width + gap, baseline - u.Baseline));
         }
 
-        void History(double[] data, string color, double y)
+        void History(ReadOnlyCollection<double> data, string color, double y)
         {
-            const double x = 72, right = 236;
-            double step = (right - x) / 59.0;
-            var g = new StreamGeometry();
-            using (var ctx = g.Open())
-            {
-                int i = 60 - samples;
-                while (i < 60)
-                {
-                    if (data[i] < 0)
-                    {
-                        i++;
-                        continue;
-                    }
-
-                    double start = x + i * step;
-                    Point prev = new Point(start, y - 19 * data[i] / 100);
-                    ctx.BeginFigure(prev, true, false);
-                    for (i++; i < 60 && data[i] >= 0; i++)
-                    {
-                        Point p = new Point(x + i * step, y - 19 * data[i] / 100);
-                        ctx.BezierTo(new Point(prev.X + step * .45, prev.Y), new Point(p.X - step * .45, p.Y), p, true, true);
-                        prev = p;
-                    }
-
-                    ctx.LineTo(new Point(prev.X, y + 3), false, false);
-                    ctx.LineTo(new Point(start, y + 3), false, false);
-                }
-            }
-
-            var fill = new LinearGradientBrush(C("42" + color), C("01" + color), 90);
+            var trace = data == state.Cpu ? cpuTrace : gpuTrace;
+            // A common vertical gradient keeps the moving tail joined to the history.
+            var fill = new LinearGradientBrush(C("42" + color), C("01" + color),
+                new Point(0, -19), new Point(0, 3)) { MappingMode = BrushMappingMode.Absolute };
             var pen = new Pen(B("D8" + color), 1.4)
             {
                 LineJoin = PenLineJoin.Round,
                 StartLineCap = PenLineCap.Round,
                 EndLineCap = PenLineCap.Round
             };
-            d.DrawGeometry(fill, pen, g);
-            if (data[59] >= 0)
-                d.DrawEllipse(B(color), null, new Point(right, y - 19 * data[59] / 100), 2.1, 2.1);
+            trace.Draw(d, fill, pen, B(color), y);
         }
 
-        void Channel(int y, string name, double[] data, double clock, double volts, string heat, string powerText, string accent)
+        void Channel(int y, string name, ReadOnlyCollection<double> data, double clock, double volts, double heat, double watts, string accent)
         {
             string c = Accent(accent);
             T(name, 16, y, 10.5, Accent(accent), true);
             Pair(data[59] < 0 ? "—" : F(data[59], "0"), "%", 15, y + 35, 23, 12, ink, 0, 1.2);
             History(data, c, y + 17);
-            if (name != "CPU" && current != null && current.asleep)
+            if (name != "CPU" && state.Asleep)
             {
                 T(UiLanguage.Sleeping, 72, y + 22, 10.5, label);
                 return;
             }
 
-            if (name != "CPU" && double.IsNaN(clock) && !(volts > 0) && heat.Length == 0 && powerText.Length == 0)
+            if (name != "CPU" && double.IsNaN(clock) && !(volts > 0) && double.IsNaN(heat) && double.IsNaN(watts))
             {
-                string title = current == null ? "" : current.card.Name.Replace("NVIDIA GeForce ", "");
+                string title = state.GpuName;
                 if (TextRun(title, 10.5, label, false).Width > 164)
                 {
                     while (title.Length > 0 && TextRun(title + "…", 10.5, label, false).Width > 164)
@@ -183,45 +156,29 @@ namespace GlassMonitor
 
             double baseline = y + 34;
             Pair(F(clock, "0.00"), "GHz", 71, baseline, 11.5, 9.3, ink, 0, 2);
-            if (enhanced == null || BoardSlots.ValidCore(volts))
+            if (!state.Enhanced || !double.IsNaN(volts))
                 Pair(volts > 0 && volts < 3 ? F(volts, "0.000") : "—", "V", 138, baseline, 11.5, 9.5, ink, .5, 1.5);
-            Pair(heat.Length == 0 ? "—" : heat.Replace("°C", ""), "°C", 182, baseline, 11.5, 9.5, ink, .5, 1);
-            Pair(powerText.Length == 0 ? "—" : powerText.Replace(" W", ""), "W", 238, baseline, 11.5, 9.5, ink, 1, 1.6);
+            Pair(F(heat, "0"), "°C", 182, baseline, 11.5, 9.5, ink, .5, 1);
+            Pair(F(watts, "0"), "W", 238, baseline, 11.5, 9.5, ink, 1, 1.6);
         }
 
-        void Dial(double x, string name, double used, double max, string tint)
+        // The arc owns the visual position. Both labels use the latest sample.
+        void Dial(double x, string name, double used, double max, Ring ring, string tint)
         {
-            double r = max > 0 ? Math.Min(1, Math.Max(0, used / max)) : 0;
             const double y = 125, rad = 18, w = 4.6;
+            double r = max > 0 ? Math.Min(1, Math.Max(0, used / max)) : 0;
             d.DrawEllipse(null, new Pen(B("22E3EDFC"), w), new Point(x, y), rad, rad);
-            if (r > 0)
+            if (r > 0 || ring.Progress > 0)
             {
-                double a = Math.Min(.99999, r) * Math.PI * 2;
-                var path = new StreamGeometry();
-                using (var ctx = path.Open())
-                {
-                    ctx.BeginFigure(new Point(x, y - rad), false, false);
-                    ctx.ArcTo(new Point(x + rad * Math.Sin(a), y - rad * Math.Cos(a)), new Size(rad, rad), 0, r > .5, SweepDirection.Clockwise, true, false);
-                }
-
-                d.DrawGeometry(null, new Pen(B(Accent(tint)), w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, path);
+                d.PushTransform(new TranslateTransform(x, y));
+                d.DrawGeometry(null, new Pen(B(Accent(tint)), w) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, ring.Path);
+                d.Pop();
             }
-
             Pair(max > 0 ? F(100 * r, "0") : "—", "%", x, y + 3.8, r >= .995 ? 9.5 : 11.5, 8, ink, .5, .2);
             T(name, x + 29, y - 17, 10, label, true);
             Pair(max > 0 ? F(used, "0.0") : "—", "GiB", x + 28.5, y + 13, 15, 10, ink, 0, 2.5);
         }
 
-        // Keep the original empty-data layout when no trusted readings are present.
-        double cpuVoltage = double.NaN, gpuVoltage = double.NaN;
-        sealed class Fan
-        {
-            public string name { get; set; }
-            public double speed { get; set; }
-            public DateTime lastSeen;
-        }
-
-        readonly System.Collections.Generic.List<Fan> fansShown = new System.Collections.Generic.List<Fan>();
         string Rpm(double n)
         {
             return n >= 0 && n < 30000 ? Math.Round(n).ToString(CultureInfo.InvariantCulture) : "—";
@@ -235,8 +192,8 @@ namespace GlassMonitor
             if (dragging)
                 return;
             settling++;
-            int rows = (fansShown.Count + 2) / 3;
-            int vh = current == null ? 0 : current.asleep ? 27 : 54;
+            int rows = (state.Fans.Count + 2) / 3;
+            int vh = !state.HasGpu ? 0 : state.Asleep ? 27 : 54;
             int request = rows * 100 + vh;
             if (request != proposed)
             {
@@ -245,7 +202,7 @@ namespace GlassMonitor
             }
 
             layoutTicks++;
-            if (vramMax > 0)
+            if (state.VramMax > 0)
             {
                 showVram = true;
                 memoryWait = 0;
@@ -283,18 +240,18 @@ namespace GlassMonitor
             d.DrawEllipse(B(label), null, new Point(0, 0), 1.4, 1.4);
             d.Pop();
             T("RPM", 32, 164, 9, unit, true);
-            int count = Math.Min(fansShown.Count, fanRows * 3);
+            int count = Math.Min(state.Fans.Count, fanRows * 3);
             for (int row = 0, i = 0; row < fanRows && i < count; row++)
             {
                 int cols = (int)Math.Ceiling((count - i) / (double)(fanRows - row));
                 for (int j = 0; j < cols; j++, i++)
                 {
-                    var fan = fansShown[i];
+                    var fan = state.Fans[i];
                     double end = cols == 1 ? 181 : cols == 2 ? 137 + 90 * j : 110 + 64 * j;
                     string name = fan.name;
                     int duplicate = 0, total = 0;
                     for (int k = 0; k < count; k++)
-                        if (fansShown[k].name == name)
+                        if (state.Fans[k].name == name)
                         {
                             total++;
                             if (k <= i)
@@ -327,30 +284,31 @@ namespace GlassMonitor
             var glass = new LinearGradientBrush(C("A0344254"), C("B00D1522"), 65);
             var edge = new LinearGradientBrush(C("5FFFFFFF"), C("1CFFFFFF"), 60);
             d.DrawRoundedRectangle(glass, new Pen(edge, px), new Rect(1, 1, 252, Height - 2), 21, 21);
-            Channel(9, "CPU", cpu, cpuGHz, cpuVoltage, cpuT, cpuW, "87D7FF");
+            Channel(9, "CPU", state.Cpu, state.CpuGHz, state.CpuVoltage, state.CpuTemperature, state.CpuPower, "87D7FF");
             Activity();
             if (videoHeight == 54)
-                Channel(76, current != null && current.card.Integrated ? "iGPU" : "GPU", graphics, gpuGHz, gpuVoltage, temp, power, "76E8C6");
-            else if (videoHeight == 27 && current != null && current.asleep)
+                Channel(76, state.Integrated ? "iGPU" : "GPU", state.Graphics,
+                    state.GpuGHz, state.GpuVoltage, Math.Round(state.GpuTemperature), Math.Round(state.GpuPower), "76E8C6");
+            else if (videoHeight == 27 && state.Asleep)
             {
-                T(current.card.Integrated ? "iGPU" : "GPU", 16, 76, 10.5, Accent("76E8C6"), true);
+                T(state.Integrated ? "iGPU" : "GPU", 16, 76, 10.5, Accent("76E8C6"), true);
                 T(UiLanguage.Sleeping, 238, 75, 10.5, label, false, 1);
-                string model = current.card.Name.Replace("NVIDIA GeForce ", "");
+                string model = state.GpuName;
                 if (TextRun(model, 10.5, label, false).Width <= 166 - TextRun(UiLanguage.Sleeping, 10.5, label, false).Width - 10)
                     T(model, 72, 75, 10.5, label);
             }
-            else if (videoHeight == 27 && current != null)
+            else if (videoHeight == 27 && state.HasGpu)
             {
-                T(current.card.Integrated ? "iGPU" : "GPU", 16, 75, 10.5, Accent("76E8C6"), true);
-                History(graphics, Accent("76E8C6"), 88);
+                T(state.Integrated ? "iGPU" : "GPU", 16, 75, 10.5, Accent("76E8C6"), true);
+                History(state.Graphics, Accent("76E8C6"), 88);
             }
 
             d.PushTransform(new TranslateTransform(0, videoHeight - 32));
             Rule(videoHeight == 27 ? 98 : 96, 28);
             bool dual = showVram && videoHeight == 54;
             if (dual)
-                Dial(36, current != null && current.unified ? "SHARED" : "VRAM", vram, vramMax, "76E8C6");
-            Dial(dual ? 155 : 91, "RAM", ram, ramMax, "C2A7FF");
+                Dial(36, state.Unified ? "SHARED" : "VRAM", state.Vram, state.VramMax, videoRing, "76E8C6");
+            Dial(dual ? 155 : 91, "RAM", state.Ram, state.RamMax, ramRing, "C2A7FF");
             if (fanRows > 0)
             {
                 Rule(154, 32);

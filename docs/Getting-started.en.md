@@ -25,12 +25,12 @@ Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
 
 Compare the entire hash with the installer SHA-256 in the matching release notes. Ignore case. Stop if they differ. The checksum verifies integrity but cannot independently establish publisher identity.
 
-**v0.4.5 installer** · `689b7539cc50a4803c42bd08007add5c93a270fef30d1a7f26fbd0a09bbea9e9`
+**v0.5.0 installer** · `f556a81a94c48f75abf44399bf168a898dc6ef3be6ee0d73611878481b09ce64`
 
 <a name="update"></a>
 ## Update or uninstall
 
-- **Update** · Download the latest installer from the project homepage. Right-click the widget, choose **Quit Glass Monitor**, then run **GlassMonitor-Setup.exe**. Setup updates in place and keeps the widget position, login preference and other settings. A compatible older sensor host may prompt for a separate update. There are no background downloads.
+- **Update** · Download and run the latest **GlassMonitor-Setup.exe**. If setup recognizes the installed widget for your account, allow it to close and reopen the widget. If asked to quit manually, right-click the widget and choose **Quit Glass Monitor**. Setup updates in place and keeps the widget position, login preference and other settings. A compatible older sensor host may prompt for a separate update. There are no background downloads.
 - **Uninstall** · Quit the widget. Open Windows Settings → Apps → Installed apps and uninstall **Glass Monitor**. If a shared host is installed, confirm its removal and approve UAC to continue. Other portable copies will lose that host. Setup removes the installed app's login entry and offers to keep or delete settings. PawnIO and portable folders remain.
 - **Settings** · The installed app uses `%LocalAppData%\GlassMonitor`. Direct downgrades are unsupported.
 
@@ -39,9 +39,11 @@ Compare the entire hash with the installer SHA-256 in the matching release notes
 
 Drag with the left mouse button. Right-click to open the menu, then left-click to select an item. Switches leave the menu open. Click outside to dismiss it. Only one copy runs per Windows session.
 
+Left-click **GPU** or **Language** to open its page inside the menu. Choosing an option takes you back automatically. Click the back row or press `Esc` or `←` to return without changing anything. Press `Esc` again to close the menu.
+
 <img src="images/menu.en.png" width="600" alt="Right-click menu with Enhanced Sensors on, Always on Top and Launch at Login off">
 
-*This view uses sample readings. Enhanced Sensors is off on a fresh install.*
+*This earlier menu shows sample readings. In v0.5.0 the Language row also shows your selection. Enhanced Sensors is off on a fresh install.*
 
 | Menu item | What it does |
 | --- | --- |
@@ -80,12 +82,14 @@ Hold **Shift** and right-click the widget, then left-click **Export Diagnostics�
 
 Raw sensor data requires host 0.4.5 or later. With Enhanced Sensors connected, export requests the next sample and waits about four seconds for a response. The widget snapshot, live channel and next sample can differ in time. A candidate may be filtered before publication. Unrecognized names appear as `[unlisted]`.
 
+For missing fan readings, update the sensor host and look for `[Fan diagnostics v2]`. No enumerated channels, missing readings and 0 RPM are separate outcomes. Even when the host is offline, reports can include version, task and connection status and relevant Windows policy events.
+
 <a name="portable"></a>
 ## Other download options
 
-For portable use, download the [v0.4.5 ZIP](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/GlassMonitor-0.4.5-win-x64.zip). The v0.4.5 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt) covers the ZIP only.
+For portable use, download the [v0.5.0 ZIP](https://github.com/whitetea713/GlassMonitor/releases/download/v0.5.0/GlassMonitor-0.5.0-win-x64.zip). The v0.5.0 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.5.0/SHA256SUMS.txt) covers both the standalone installer and the portable ZIP.
 
-1. Run `Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256` in the download folder. Verify the hash and extract all files to a private writable folder.
+1. Run `Get-FileHash .\GlassMonitor-0.5.0-win-x64.zip -Algorithm SHA256` in the download folder. Verify the hash and extract all files to a private writable folder.
 2. Open **GlassMonitor.exe** directly. Keep `portable.flag` so your settings stay with the app. You can leave `Install.exe` unused.
 3. To switch manually, quit the widget first, then run `Install.exe` inside the portable folder and confirm migration. Enabling Enhanced Sensors without an existing host also offers this switch. Choose **No** to stay portable. Existing installed preferences take priority. Only a login entry pointing to the adjacent portable app can migrate.
 

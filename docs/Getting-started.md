@@ -25,12 +25,12 @@ Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
 
 将完整哈希值与对应版本发行说明中的安装程序 SHA-256 比较，忽略大小写。值不同请停止。校验用于检查文件一致性，无法独立证明发布者身份。
 
-**v0.4.5 安装程序** · `689b7539cc50a4803c42bd08007add5c93a270fef30d1a7f26fbd0a09bbea9e9`
+**v0.5.0 安装程序** · `f556a81a94c48f75abf44399bf168a898dc6ef3be6ee0d73611878481b09ce64`
 
 <a name="update"></a>
 ## 更新与卸载
 
-- **更新**　从首页重新下载最新安装程序。右键卡片选择「退出小组件」，再双击 **GlassMonitor-Setup.exe** 覆盖安装。无需卸载，原有位置、登录启动和偏好设置会保留。若有兼容的旧采集器需要升级，向导会另行询问。应用不会在后台下载更新。
+- **更新**　从首页下载并运行最新版 **GlassMonitor-Setup.exe**。若安装程序识别到当前账户正在运行的安装版卡片，按提示同意关闭，更新后卡片会重新打开。若提示手动退出，请右键选择「退出小组件」再继续。无需卸载，原有位置、登录启动和偏好设置会保留。若有兼容的旧采集器需要升级，向导会另行询问。应用不会在后台下载更新。
 - **卸载**　退出卡片，打开 Windows 设置 → 应用 → 已安装的应用，找到 **Glass Monitor** 并卸载。有共享采集器时，确认移除并完成 UAC 授权后才会继续。其他便携副本也会失去该采集器。安装版登录启动项会清理，个人设置可以保留或删除。PawnIO 和便携目录会保留。
 - **设置位置**　安装版保存在 `%LocalAppData%\GlassMonitor`。安装程序不支持直接覆盖降级。
 
@@ -39,9 +39,11 @@ Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
 
 左键拖动卡片，右键打开菜单，左键选择选项。切换开关时菜单会保持打开，点击外部关闭菜单。同一 Windows 会话只运行一个副本。
 
+左键点「GPU」或「语言」，菜单会在原框内切页。选中后自动返回。点顶部返回行，或按 `Esc` / `←` 可回到主菜单，再按 `Esc` 关闭。
+
 <img src="images/menu.png" width="548" alt="右键菜单示例，增强采集已开启，始终置顶和登录后自动启动已关闭">
 
-*图中用的是示例读数。刚安装时「增强采集」默认关闭。*
+*上图是旧版菜单和示例读数。v0.5.0 会在语言一栏显示当前选项。新安装时「增强采集」默认关闭。*
 
 | 菜单项 | 用途 |
 | --- | --- |
@@ -78,12 +80,14 @@ Get-FileHash .\GlassMonitor-Setup.exe -Algorithm SHA256
 
 增强传感器原始数据需要 0.4.5 或更高版本的采集器。开启增强采集并连接后，报告会请求下一轮采样，等待响应约 4 秒。界面快照、实时通道和下一轮样本的时间不同，数值可能略有差异。报告中 `candidate` 表示候选，`published` 表示已发布，`not mapped` 表示未映射，`stale` 表示过期，`ambiguous` 表示存在歧义。未识别的名称以 `[unlisted]` 代替。
 
+排查风扇转速时，使用新版采集器并查看 `[Fan diagnostics v2]`。未枚举到通道、读数暂缺和 0 RPM 含义不同。增强采集离线时，报告仍可提供版本、任务、连接状态和可用的策略拦截记录。
+
 <a name="portable"></a>
 ## 其他下载方式
 
-如果需要随身携带或不想安装，可选用[便携 ZIP · v0.4.5](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/GlassMonitor-0.4.5-win-x64.zip)。v0.4.5 的 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.4.5/SHA256SUMS.txt) 仅对应 ZIP。
+如果需要随身携带或不想安装，可选用[便携 ZIP · v0.5.0](https://github.com/whitetea713/GlassMonitor/releases/download/v0.5.0/GlassMonitor-0.5.0-win-x64.zip)。v0.5.0 的 [SHA256SUMS.txt](https://github.com/whitetea713/GlassMonitor/releases/download/v0.5.0/SHA256SUMS.txt) 同时列出独立安装程序和便携 ZIP 的校验值。
 
-1. 在下载目录运行 `Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256`，核对后完整解压到仅自己可写的目录。
+1. 在下载目录运行 `Get-FileHash .\GlassMonitor-0.5.0-win-x64.zip -Algorithm SHA256`，核对后完整解压到仅自己可写的目录。
 2. 直接运行 **GlassMonitor.exe**，保留 `portable.flag`。配置与程序保存在一起。无需运行包内的 `Install.exe`。
 3. 要手动切换到安装版，先从右键菜单退出卡片，再到原便携目录运行 `Install.exe` 并确认迁移。若在便携版开启增强采集时缺少采集器，程序也会询问是否切换。选择「否」可保持便携模式。已有安装版配置优先，仅迁移指向该便携副本的登录启动项。
 

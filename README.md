@@ -6,13 +6,15 @@
 
 **[下载 Glass Monitor · Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)**　约 3.3 MB · 需要 .NET Framework 4.8
 
-安装和更新都用 `GlassMonitor-Setup.exe`。更新前先右键选择「退出小组件」，原来的设置会保留。安装包尚未签名，Windows 可能提示发布者未知。[如何校验文件](docs/Getting-started.md#verify)
+安装和更新都用 `GlassMonitor-Setup.exe`。从旧版升级时，按提示允许安装程序关闭并重新打开卡片，原来的设置会保留。安装包尚未签名，Windows 可能提示发布者未知。[如何校验文件](docs/Getting-started.md#verify)
 
 ![左边是常驻桌面的单色卡片，右边是鼠标悬停后的彩色卡片。两边显示相同的 CPU、GPU、内存和风扇示例数据。](docs/images/desktop.png)
 
 *平时是左边的样子，鼠标移上去就有了颜色。两边用的是同一组增强采集示例数据。*
 
 我最喜欢的是 CPU 下面那排小柱子。看上图，CPU 总占用只有 **28%**，P 组第三根却快到顶了。每根柱子对应一个逻辑处理器，鼠标停上去就能看它的占用率和所属的物理核心。
+
+**[v0.5.0](CHANGELOG.md)** 里，CPU 曲线的末端和下面的小柱子一起起落。右键点开菜单后，选显卡和切换语言都在原来的框里完成。
 
 ## 第一次用
 

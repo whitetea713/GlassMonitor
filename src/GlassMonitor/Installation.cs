@@ -9,7 +9,7 @@ namespace GlassMonitor
 {
     internal partial class Glass
     {
-        internal const string Releases = "https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md";
+        internal const string Releases = "https://github.com/whitetea713/GlassMonitor/releases/latest";
         const string DriverSite = "https://pawnio.eu/";
         internal static readonly string InstalledApp = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -95,8 +95,8 @@ namespace GlassMonitor
             {
                 if (!MatchesSetup(tool))
                 {
-                    if (LocalizedDialog.Show(UiLanguage.Text("缺少匹配的安装文件。请重新运行安装程序或完整解压便携包。打开测试版下载页？",
-                        "Matching setup files are missing. Run the installer again or extract the entire portable ZIP. Open the Preview download page?"), "Glass Monitor", true))
+                    if (LocalizedDialog.Show(UiLanguage.Text("缺少匹配的安装文件。请重新运行安装程序或完整解压便携包。打开正式版下载页？",
+                        "Matching setup files are missing. Run the installer again or extract the entire portable ZIP. Open the latest release page?"), "Glass Monitor", true))
                         Visit(Releases);
                     return;
                 }

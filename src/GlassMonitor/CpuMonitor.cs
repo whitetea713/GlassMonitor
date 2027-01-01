@@ -29,10 +29,12 @@ namespace GlassMonitor
 
         [DllImport("pdh.dll")]
         static extern uint PdhGetFormattedCounterValue(IntPtr c, uint mode, IntPtr type, out CounterValue v);
-        double cpuGHz = double.NaN, gpuGHz = double.NaN;
-        readonly SystemCollector system = new SystemCollector();
+        readonly SystemCollector system;
         sealed class SystemCollector : ICollector<SystemSample>, IDisposable
         {
+            readonly bool multipleGroups;
+            public SystemCollector(bool multipleGroups) { this.multipleGroups = multipleGroups; }
+
             long idle, total;
             IntPtr query;
             IntPtr[] nominal, ratio, cpuTime;
@@ -110,7 +112,7 @@ namespace GlassMonitor
             // Dispatcher owns Collect and Dispose. Initialize publishes handles via ready.
             public SystemSample Collect(DateTime utc)
             {
-                var sample = new SystemSample();
+                Reading[] processors = null;
                 long i, k, u;
                 double load = double.NaN;
                 if (!multipleGroups && GetSystemTimes(out i, out k, out u))
@@ -121,22 +123,22 @@ namespace GlassMonitor
                     total = k + u;
                 }
 
-                sample.Cpu = new Reading(load, Unit.Percent, Source.Windows, utc);
+                var cpu = new Reading(load, Unit.Percent, Source.Windows, utc);
                 memory[0] = 64;
                 bool ok = GlobalMemoryStatusEx(memory) && memory[1] > 0 && memory[2] >= 0 && memory[2] <= memory[1];
-                sample.MemoryUsed = new Reading(ok ? (memory[1] - memory[2]) / 1073741824.0 : double.NaN, Unit.GiB, Source.Windows, utc);
-                sample.MemoryTotal = new Reading(ok ? memory[1] / 1073741824.0 : double.NaN, Unit.GiB, Source.Windows, utc);
+                var used = new Reading(ok ? (memory[1] - memory[2]) / 1073741824.0 : double.NaN, Unit.GiB, Source.Windows, utc);
+                var capacity = new Reading(ok ? memory[1] / 1073741824.0 : double.NaN, Unit.GiB, Source.Windows, utc);
                 double totalGHz = 0;
                 int count = 0;
                 if (ready && PdhCollectQueryData(query) == 0)
                 {
-                    sample.Processors = new Reading[cpuTime.Length];
+                    processors = new Reading[cpuTime.Length];
                     for (int j = 0; j < cpuTime.Length; j++)
                     {
                         double usage = Counter(cpuTime[j]);
                         if (useIdle[j])
                             usage = 100 - usage;
-                        sample.Processors[j] = new Reading(Math.Max(0, Math.Min(100, usage)), Unit.Percent, Source.Pdh, utc);
+                        processors[j] = new Reading(Math.Max(0, Math.Min(100, usage)), Unit.Percent, Source.Pdh, utc);
                         double ghz = Counter(nominal[j]) * Counter(ratio[j]) / 100000;
                         if (ghz > 0 && ghz < 9)
                         {
@@ -147,19 +149,10 @@ namespace GlassMonitor
                 }
 
                 if (multipleGroups)
-                    sample.Cpu = new Reading(AllGroups(sample.Processors, GetActiveProcessorCount(0xffff)), Unit.Percent, Source.Pdh, utc);
-                sample.Clock = new Reading(count > 0 ? totalGHz / count : double.NaN, Unit.GHz, Source.Pdh, utc);
-                return sample;
+                    cpu = new Reading(AllGroups(processors, CpuTopology.GetActiveProcessorCount(0xffff)), Unit.Percent, Source.Pdh, utc);
+                var clock = new Reading(count > 0 ? totalGHz / count : double.NaN, Unit.GHz, Source.Pdh, utc);
+                return new SystemSample(cpu, clock, used, capacity, processors);
             }
         }
-    }
-
-    internal sealed class SystemSample
-    {
-        public Reading Cpu { get; set; }
-        public Reading Clock { get; set; }
-        public Reading MemoryUsed { get; set; }
-        public Reading MemoryTotal { get; set; }
-        public Reading[] Processors { get; set; }
     }
 }

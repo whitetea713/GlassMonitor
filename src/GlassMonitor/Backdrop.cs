@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Runtime.InteropServices;
 using Windows.UI.Composition;
 using Windows.UI.Composition.Desktop;
@@ -29,11 +29,14 @@ namespace GlassMonitor
         Compositor c;
         DesktopWindowTarget target;
         SpriteVisual sprite;
+        CompositionRoundedRectangleGeometry shape;
         public void Dispose()
         {
             // The dispatcher queue is shared by all layers on this UI thread.
             Release(target);
             Release(sprite);
+            Release(shape);
+            shape = null;
             Release(c);
             target = null;
             sprite = null;
@@ -50,15 +53,34 @@ namespace GlassMonitor
         public void Resize(float width, float height, float radius)
         {
             sprite.Size = new Vector2(width, height);
-            var geo = c.CreateRoundedRectangleGeometry();
-            geo.Size = sprite.Size;
-            geo.CornerRadius = new Vector2(radius, radius);
-            sprite.Clip = c.CreateGeometricClip(geo);
+            shape.Size = sprite.Size;
+            shape.CornerRadius = new Vector2(radius, radius);
+        }
+
+        // During in-place page changes only the bottom edge moves.
+        public void SetHeight(float height)
+        {
+            var size = sprite.Size;
+            if (size.Y == height) return;
+            size.Y = height;
+            sprite.Size = shape.Size = size;
         }
 
         public void Fade(float value)
         {
             sprite.Opacity = value;
+        }
+
+        public void Place(float x, float y, float centerX, float centerY)
+        {
+            sprite.Offset = new Vector3(x, y, 0);
+            sprite.CenterPoint = new Vector3(centerX - x, centerY - y, 0);
+        }
+
+        public void Transform(float scale, float opacity)
+        {
+            sprite.Scale = new Vector3(scale, scale, 1);
+            sprite.Opacity = opacity;
         }
 
         public Backdrop(IntPtr hwnd, float width, float height, float radius)
@@ -74,10 +96,10 @@ namespace GlassMonitor
             finally { Marshal.Release(ptr); }
             sprite = c.CreateSpriteVisual();
             sprite.Size = new Vector2(width, height);
-            var geo = c.CreateRoundedRectangleGeometry();
-            geo.Size = sprite.Size;
-            geo.CornerRadius = new Vector2(radius, radius);
-            sprite.Clip = c.CreateGeometricClip(geo);
+            shape = c.CreateRoundedRectangleGeometry();
+            shape.Size = sprite.Size;
+            shape.CornerRadius = new Vector2(radius, radius);
+            sprite.Clip = c.CreateGeometricClip(shape);
             sprite.Brush = c.CreateHostBackdropBrush();
             target.Root = sprite;
         }
