@@ -1,4 +1,6 @@
-# Known limitations in v0.4.6-preview.1
+# Known limitations in v0.4.6-preview.2
+
+Fan diagnostics cover channels exposed during regular sampling. A laptop or compact PC may control cooling at the system level. An empty GPU fan list gives no evidence that a fan has stopped. NVML expected RPM can differ from a board tachometer reading. Diagnostics do not activate a sleeping GPU. An older, unauthorized or offline host may leave out enhanced details.
 
 Preview and stable share one installation. Quit manually if setup cannot confirm the widget's account, session and installed path. The app respects Windows policy. A recent event or last task result alone cannot establish the current cause. Missing evidence does not rule out a block.
 

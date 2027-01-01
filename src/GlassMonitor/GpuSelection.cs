@@ -10,6 +10,7 @@ namespace GlassMonitor
             public int power;
             public int VoltageKey = -1;
             public GpuDetails details;
+            public string NvmlSkip = "not selected for this poll";
             public Reading Usage, Used, Limit;
             public bool unified;
             public bool asleep

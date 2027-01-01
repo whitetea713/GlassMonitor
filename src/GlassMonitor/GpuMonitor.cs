@@ -205,8 +205,11 @@ namespace GlassMonitor
         // A pump header can report zero even when no pump is connected.
         readonly System.Collections.Generic.HashSet<int> activePumps = new System.Collections.Generic.HashSet<int>();
 
+        // Retain only the last immutable input for the on-demand display explanation.
+        SensorSnapshot displayedFanFrame;
         void UpdateFans(SensorSnapshot frame, DateTime utc, GpuDetails details)
         {
+            displayedFanFrame = frame;
             if (details != null && details.Fan.At(utc).Valid)
             {
                 gpuFan.speed = details.Fan.Value;
@@ -301,10 +304,17 @@ namespace GlassMonitor
                     foreach (var device in next)
                         if (device.card.Vendor == 1) nvidiaCount++;
                     // Two consecutive, matching D0 observations before any vendor access.
-                    if (!supply.Desktop || passive.RefreshPending || !GpuSelection.Confirmed(previous, target)) nvml.Dispose();
+                    string skip = !supply.Desktop ? "desktop policy not met" :
+                        passive.RefreshPending ? "adapter refresh" :
+                        !GpuSelection.Confirmed(previous, target) ? "awaiting two active observations" : null;
+                    if (skip != null)
+                    {
+                        if (target != null) target.NvmlSkip = skip;
+                        nvml.Dispose();
+                    }
                     else
                     {
-                        target.details = nvml.Read(target.card, target.power, nvidiaCount);
+                        target.details = nvml.Read(target.card, target.power, nvidiaCount, out target.NvmlSkip);
                         if (enhanced != null && target.card.Known && !target.card.Integrated &&
                             (target.card.Vendor == 1 || target.card.Vendor == 2))
                             target.VoltageKey = target.card.PciKey();

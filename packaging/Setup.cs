@@ -9,9 +9,9 @@ using Host = GlassMonitor.HostInstallation;
 
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.4.5.0")]
-[assembly: AssemblyFileVersion("0.4.5.0")]
-[assembly: AssemblyInformationalVersion("0.4.5")]
+[assembly: AssemblyVersion("0.4.5.102")]
+[assembly: AssemblyFileVersion("0.4.5.102")]
+[assembly: AssemblyInformationalVersion("0.4.6-preview.2")]
 
 namespace GlassMonitor
 {
@@ -89,7 +89,8 @@ namespace GlassMonitor
                     "Remove the shared sensor host and task for this account? Other portable copies will lose enhanced readings. No cancels uninstall. Drivers are kept.") :
                     action == "--repair" ? UiLanguage.Text("增强组件不完整或任务不可用。验证后移除并重新安装？需要当前账户授权，不修改驱动。",
                     "The sensor host is incomplete or unavailable. Validate, remove and reinstall it with this account? Drivers will be left alone.") : Prompt(remove);
-                if (!LocalizedDialog.Show(prompt, Title, true)) return enable || uninstall ? 1 : 0;
+                // Inno waits in a separate process. Let users recover a covered update prompt.
+                if (!LocalizedDialog.Show(prompt, Title, true, showInTaskbar: update)) return enable || uninstall ? 1 : 0;
                 if (update || remove)
                     for (int i = 0; i < 15 && File.Exists(Host.Image); i++)
                     {

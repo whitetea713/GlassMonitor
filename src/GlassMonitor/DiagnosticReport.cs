@@ -35,6 +35,39 @@ namespace GlassMonitor
             text.AppendLine(key + " " + r.Source + " " + Number(r.Value) + " " + r.Unit + " " + r.Status);
         }
 
+        // v1 encodes the board source in the instance. Only stable role names
+        // and numeric slots are printed, never hardware identifiers.
+        static string BoardSource(ushort instance)
+        {
+            switch (instance / BoardSlots.Stride)
+            {
+                case 0: return "Board.Library";
+                case 1: return "Board.Shared";
+                case 2: return "Board.Vendor";
+                default: return "unknown";
+            }
+        }
+
+        void DescribeFanDisplay(StringBuilder b)
+        {
+            b.AppendLine("[Fan display] visible=" + fansShown.Count);
+            b.AppendLine(UiLanguage.Text("接口返回风扇数量 0 只表示未枚举到。0 rpm 表示该通道报告零转速。独显和整机风扇可能来自不同接口。",
+                "A fan count of 0 means none were reported. A 0 rpm reading belongs to a channel. System fans may use a separate interface."));
+            foreach (var fan in fansShown)
+                b.AppendLine(fan.name + " " + Number(fan.speed) + " rpm" +
+                    (fan == gpuFan ? " | NVML group" : " | SensorHost") +
+                    (double.IsNaN(fan.speed) ? " | temporarily unavailable" : ""));
+            if (displayedFanFrame == null) return;
+            foreach (var item in displayedFanFrame.Entries)
+            {
+                if (item.Metric != Metric.FanSpeed) continue;
+                int slot = BoardSlots.Header(item.Instance);
+                if (slot >= 400 && item.Reading.Valid && item.Reading.Value == 0 && !activePumps.Contains(slot))
+                    b.AppendLine(BoardSlots.Label(slot) + " 0 rpm | " + BoardSource(item.Instance) +
+                        " | hidden: unconfirmed pump header");
+            }
+        }
+
         // Copy UI-owned state on the dispatcher. No hardware refresh or adapter enumeration.
         string WidgetSnapshot()
         {
@@ -66,20 +99,21 @@ namespace GlassMonitor
                 b.AppendLine("GPU voltage=" + Number(gpuVoltage) + " V");
                 var d = current.details;
                 if (current.asleep) b.AppendLine("NVML skipped: adapter sleeping");
-                else if (d == null) b.AppendLine(!profile.Desktop ? "NVML skipped: desktop policy not met" :
-                    "NVML: no sample (eligibility, warm-up or API unavailable)");
+                else if (d == null) b.AppendLine("NVML skipped: " + (current.NvmlSkip ?? "no sample"));
                 else
                 {
                     AddReading(b, "clock", d.Clock, now);
                     AddReading(b, "temperature", d.Temperature, now);
                     AddReading(b, "power", d.Power, now);
-                    AddReading(b, "fan mean", d.Fan, now);
                     b.AppendLine("NVML result codes clock=" + d.ClockCode + " temperature=" + d.TemperatureCode +
-                        " power=" + d.PowerCode + " fan=" + d.FanCode + " (-1=API absent) fans=" + d.FanCount);
+                        " power=" + d.PowerCode);
+                    b.AppendLine("NVML fan sample UTC " + d.Fan.TimestampUtc.ToString("u", CultureInfo.InvariantCulture) +
+                        " | driver expected speed, not a tachometer reading");
+                    d.AppendFanDiagnostics(b);
+                    AddReading(b, "fan mean", d.Fan, now);
                 }
             }
-            b.AppendLine("Visible fans=" + fansShown.Count + " (unconfirmed zero-RPM pumps hidden)");
-            foreach (var fan in fansShown) b.AppendLine(fan.name + " " + Number(fan.speed) + " rpm");
+            DescribeFanDisplay(b);
             b.AppendLine("[Widget events UTC]\r\n" + Diagnostics.Events());
             return b.ToString();
         }
@@ -131,10 +165,19 @@ namespace GlassMonitor
                     foreach (var item in frame.Entries)
                     {
                         string key = item.Metric.ToString();
-                        if (item.Metric == Metric.FanSpeed && BoardSlots.Header(item.Instance) != 0)
-                            key += " " + BoardSlots.Label(BoardSlots.Header(item.Instance));
+                        if (item.Metric == Metric.FanSpeed)
+                        {
+                            int slot = BoardSlots.Header(item.Instance);
+                            key += slot == 0 ? " unsupported header" :
+                                " " + BoardSlots.Label(slot) + " " + BoardSource(item.Instance) + " slot=" + slot;
+                        }
                         AddReading(b, key, item.Reading, DateTime.UtcNow);
                     }
+                    if (!ready)
+                        b.AppendLine(zh ? "增强通道未就绪，无法据此判断风扇是否存在。" :
+                            "Host channel not ready. Fan availability is unknown.");
+                    else if (!Array.Exists(frame.Entries, e => e.Metric == Metric.FanSpeed && e.Reading.Valid))
+                        b.AppendLine("Board fans: no valid RPM in live frame. Check next-sample diagnostics.");
                     if (frame.State == LinkState.Ready)
                         foreach (Metric metric in new[] { Metric.CpuTemperature, Metric.CpuPower, Metric.CpuVoltage })
                         {
@@ -168,6 +211,11 @@ namespace GlassMonitor
                     {
                         b.AppendLine(zh ? "下一轮采样。来源 | 名称 | 原始值 | 筛选结果。candidate 为候选，published 为已发布。" :
                             "Next sample. Source | name | raw value | filter. Candidates may not be published.");
+                        if (!data.StartsWith("[Fan diagnostics v2]", StringComparison.Ordinal))
+                            b.AppendLine(zh ? "采集器未提供新版风扇诊断。请运行新版安装程序并同意更新增强采集器。" :
+                                "No detailed fan diagnostics from this host. Run the new installer and accept the host update.");
+                        else b.AppendLine(zh ? "diagnostic only 仅供诊断，not mapped 为用途未确认，raw 为单位未确认。未提供读数不代表没有风扇。" :
+                            "Diagnostic-only values stay off the widget. Not mapped means no confirmed role. Raw means unit unknown.");
                         b.Append(data);
                     }
                 }

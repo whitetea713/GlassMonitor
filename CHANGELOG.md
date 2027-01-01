@@ -1,5 +1,12 @@
 ﻿# 更新日志
 
+## 0.4.6-preview.2 · Windows x64 · [Preview](docs/Preview.md)
+
+- 按住 Shift 右键导出报告，可查看 NVML 各风扇通道的结果、原始读数和增强采集各来源的筛选原因。区分未枚举到、报告零转速、暂时无数据和通道未启用。
+- 完整的增强明细需在安装时同意更新采集器。确认框可从任务栏找回。旧采集器仍可工作。卡片外观、采样频率和读数选择保持不变。
+- Shift + right-click to export per-fan NVML results and trace which sensor sources returned, skipped or filtered each candidate. No channels, zero RPM and missing samples have separate outcomes.
+- Accept the host update during setup for full diagnostics. Find the prompt on the taskbar if covered. The widget still works with the previous host. Layout, sampling rates and reading selection are unchanged.
+
 ## 0.4.6-preview.1 · Windows x64 · [Preview](docs/Preview.md)
 
 - 直接运行 GlassMonitor-Setup.exe 安装或更新，保留便携 ZIP。经确认后关闭当前账户的安装版卡片，更新完成自动重新打开。无法核实运行副本时提示手动退出。

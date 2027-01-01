@@ -1,13 +1,20 @@
 ﻿using System;
+using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace GlassMonitor
 {
     internal sealed class GpuDetails
     {
         public readonly Reading Clock, Temperature, Power, Fan;
-        public int ClockCode, TemperatureCode, PowerCode, FanCode;
-        public uint FanCount;
+        public int ClockCode, TemperatureCode, PowerCode;
+        public NvmlFans Fans;
+
+        public void AppendFanDiagnostics(StringBuilder report)
+        {
+            Fans.AppendTo(report);
+        }
 
         public GpuDetails(DateTime utc, double ghz, double celsius, double watts, double rpm)
         {
@@ -15,6 +22,75 @@ namespace GlassMonitor
             Temperature = new Reading(celsius, Unit.Celsius, Source.Nvml, utc);
             Power = new Reading(watts, Unit.Watts, Source.Nvml, utc);
             Fan = new Reading(rpm, Unit.Rpm, Source.Nvml, utc);
+        }
+    }
+
+    // Part of the published snapshot. The first failure ends the loop, so only
+    // the last attempted fan can have a nonzero code. Keep common cards inline.
+    internal struct NvmlFans
+    {
+        public enum MissingApi { None, Count, Rpm }
+        public MissingApi Cached;
+        public uint Count;
+        int countCode, rpmCode;
+        uint attempted, first, second, third;
+        uint[] extra;
+        const uint Limit = 32, InvalidRpm = 30000;
+
+        public bool Begin(int result, uint count)
+        {
+            countCode = result;
+            Count = count;
+            return result == 0 && count > 0 && count <= Limit;
+        }
+
+        public bool Record(int result, uint rpm)
+        {
+            rpmCode = result;
+            uint index = attempted++;
+            if (result != 0) return false;
+            if (index == 0) first = rpm;
+            else if (index == 1) second = rpm;
+            else if (index == 2) third = rpm;
+            else
+            {
+                if (extra == null) extra = new uint[Count - 3];
+                extra[index - 3] = rpm;
+            }
+            return rpm < InvalidRpm;
+        }
+
+        public void AppendTo(StringBuilder report)
+        {
+            var culture = CultureInfo.InvariantCulture;
+            report.Append("NVML fan count code=");
+            if (Cached != MissingApi.None)
+            {
+                report.AppendLine(Cached == MissingApi.Count ?
+                    "not-queried value=N/A result=cached-count-api-missing" :
+                    "not-queried value=N/A result=cached-rpm-api-missing");
+                return;
+            }
+            string status = countCode == -1 ? "count-api-missing" : countCode != 0 ? "count-query-failed" :
+                Count == 0 ? "no-fans-reported" : Count > Limit ? "count-out-of-range" : "ok";
+            report.Append(countCode.ToString(culture)).Append(" value=")
+                .Append(countCode == 0 ? Count.ToString(culture) : "N/A").Append(" result=").AppendLine(status);
+            if (countCode != 0 || Count > Limit) return;
+            for (uint i = 0; i < Count; i++)
+            {
+                report.Append("NVML fan[").Append(i.ToString(culture)).Append("] code=");
+                if (i >= attempted)
+                    report.AppendLine("not-queried driverExpectedRpm=N/A result=short-circuit");
+                else if (i + 1 == attempted && rpmCode != 0)
+                    report.Append(rpmCode.ToString(culture)).Append(" driverExpectedRpm=N/A result=")
+                        .AppendLine(rpmCode == -1 ? "rpm-api-missing" : "rpm-query-failed");
+                else
+                {
+                    uint rpm = i == 0 ? first : i == 1 ? second : i == 2 ? third : extra[i - 3];
+                    report.Append("0 driverExpectedRpm=").Append(rpm.ToString(culture)).Append(" result=")
+                        .AppendLine(rpm >= InvalidRpm ? "rpm-out-of-range" : "ok");
+                }
+            }
         }
     }
 
@@ -35,9 +111,10 @@ namespace GlassMonitor
         [StructLayout(LayoutKind.Sequential)]
         struct FanSpeed { public uint Version, Index, Speed; }
 
-        bool initialized, fanApiMissing;
+        bool initialized;
+        NvmlFans.MissingApi fanApiMissing;
         IntPtr handle;
-        string identity;
+        string identity, retryReason;
         DateTime retryAfter;
 
         public void Dispose()
@@ -50,82 +127,96 @@ namespace GlassMonitor
             catch (EntryPointNotFoundException) { }
         }
 
-        void BackOff()
+        void BackOff(string reason)
         {
             Dispose();
+            retryReason = "driver-backoff/" + reason;
             retryAfter = DateTime.UtcNow.AddSeconds(30);
         }
 
-        double ReadFans(out int code, out uint count)
+        double ReadFans(out NvmlFans fans)
         {
-            code = -1;
-            count = 0;
-            if (fanApiMissing) return double.NaN;
+            fans = new NvmlFans { Cached = fanApiMissing };
+            if (fanApiMissing != NvmlFans.MissingApi.None) return double.NaN;
             try
             {
-                code = nvmlDeviceGetNumFans(handle, out count);
-                uint n = count;
-                if (code != 0 || n == 0 || n > 32) return double.NaN;
+                uint n;
+                int code = nvmlDeviceGetNumFans(handle, out n);
+                if (!fans.Begin(code, n)) return double.NaN;
                 double sum = 0;
                 for (uint i = 0; i < n; i++)
                 {
                     var fan = new FanSpeed { Version = (1u << 24) | (uint)Marshal.SizeOf(typeof(FanSpeed)), Index = i };
                     code = nvmlDeviceGetFanSpeedRPM(handle, ref fan);
-                    if (code != 0 || fan.Speed >= 30000) return double.NaN;
+                    if (!fans.Record(code, fan.Speed)) return double.NaN;
                     sum += fan.Speed;
                 }
                 return sum / n;
             }
-            catch (EntryPointNotFoundException) { code = -1; fanApiMissing = true; return double.NaN; }
+            catch (EntryPointNotFoundException)
+            {
+                fanApiMissing = fans.Count == 0 ? NvmlFans.MissingApi.Count : NvmlFans.MissingApi.Rpm;
+                if (fanApiMissing == NvmlFans.MissingApi.Count) fans.Begin(-1, 0);
+                else fans.Record(-1, 0);
+                return double.NaN;
+            }
         }
 
-        public GpuDetails Read(Adapter card, int state, int nvidiaCount)
+        public GpuDetails Read(Adapter card, int state, int nvidiaCount, out string skipReason)
         {
-            if (DateTime.UtcNow < retryAfter) return null;
+            if (DateTime.UtcNow < retryAfter) { skipReason = retryReason; return null; }
+            skipReason = null;
             try
             {
                 if (!GpuAccess.CanPoll(card, state, nvidiaCount))
                 {
+                    skipReason = card == null ? "adapter-unresolved" : card.Vendor != 1 ? "other-vendor" :
+                        state != 1 ? "not-active" : !card.Known ? "adapter-unresolved" : card.Integrated ? "integrated" :
+                        nvidiaCount != 1 ? "nvidia-count" : "access-guard";
                     Dispose();
                     return null;
                 }
                 string pci = card.PciBusId();
-                if (pci == null) { Dispose(); return null; }
+                if (pci == null) { skipReason = "adapter-unresolved"; Dispose(); return null; }
                 string key = card.Id + "/" + card.Counter + "/" + pci;
                 if (identity != key)
                 {
                     Dispose();
-                    if (card.Power() != 1) return null;
+                    if (card.Power() != 1) { skipReason = "not-active"; return null; }
                     initialized = nvmlInit_v2() == 0;
-                    if (!initialized || !GpuAccess.CanPoll(card, state, nvidiaCount) || nvmlDeviceGetHandleByPciBusId_v2(pci, out handle) != 0 || handle == IntPtr.Zero)
+                    if (!initialized) skipReason = "init-failed";
+                    else if (!GpuAccess.CanPoll(card, state, nvidiaCount)) skipReason = "access-guard";
+                    else if (nvmlDeviceGetHandleByPciBusId_v2(pci, out handle) != 0 || handle == IntPtr.Zero)
+                        skipReason = "handle-unavailable";
+                    if (skipReason != null)
                     {
-                        BackOff();
+                        BackOff(skipReason);
                         return null;
                     }
                     identity = key;
                 }
 
-                if (card.Power() != 1) { Dispose(); return null; }
+                if (card.Power() != 1) { skipReason = "not-active"; Dispose(); return null; }
                 uint clock, heat, power;
                 int c = nvmlDeviceGetClockInfo(handle, 0, out clock);
                 int t = nvmlDeviceGetTemperature(handle, 0, out heat);
                 int p = nvmlDeviceGetPowerUsage(handle, out power);
-                int fanCode;
-                uint fans;
+                NvmlFans fans;
                 var values = new GpuDetails(DateTime.UtcNow,
                     c == 0 && clock > 0 && clock < 10000 ? clock / 1000.0 : double.NaN,
                     t == 0 && heat < 150 ? heat : double.NaN,
                     p == 0 && power < 3000000 ? power / 1000.0 : double.NaN,
-                    ReadFans(out fanCode, out fans)) {
-                        ClockCode = c, TemperatureCode = t, PowerCode = p, FanCode = fanCode, FanCount = fans
+                    ReadFans(out fans)) {
+                        ClockCode = c, TemperatureCode = t, PowerCode = p, Fans = fans
                     };
                 if (!values.Clock.Valid && !values.Temperature.Valid && !values.Power.Valid && !values.Fan.Valid)
-                    BackOff();
+                    BackOff("no-valid-readings");
                 return values;
             }
-            catch (DllNotFoundException) { BackOff(); }
-            catch (EntryPointNotFoundException) { BackOff(); }
-            catch (BadImageFormatException) { BackOff(); }
+            catch (DllNotFoundException) { skipReason = "dll-unavailable"; }
+            catch (EntryPointNotFoundException) { skipReason = "api-missing"; }
+            catch (BadImageFormatException) { skipReason = "bad-image"; }
+            BackOff(skipReason);
             return null;
         }
     }

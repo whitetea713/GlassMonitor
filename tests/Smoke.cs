@@ -183,8 +183,9 @@ class Smoke
         string widget = (string)type.GetMethod("WidgetSnapshot", Members).Invoke(window, null);
         var build = type.GetMethod("BuildReport", BindingFlags.Static | BindingFlags.NonPublic);
         string basic = (string)build.Invoke(null, new object[]{widget, false, false});
-        Check(basic.Contains("0.4.6-preview.1 (0.4.5.101)") && !basic.Contains("CodeIntegrity") &&
+        Check(basic.Contains("0.4.6-preview.2 (0.4.5.102)") && !basic.Contains("CodeIntegrity") &&
               !basic.Contains("LastTaskResult="), "Basic diagnostics should skip host and policy probes");
+        Check(basic.Contains("[Fan display]") && !basic.Contains("[Fan diagnostics v2]"), "No host capture in basic mode");
         Check(basic.Contains("Enhanced Sensors off") && !basic.Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) &&
               !basic.Contains("S-1-5-") && !basic.Contains("_luid_") && !basic.Contains("PCI\\"), "Basic report privacy");
         Console.WriteLine("PASS menu input on {0} items + Shift diagnostics and basic export", count);
@@ -323,6 +324,13 @@ class Smoke
                     }
                     Check(seen.Contains("CPU") && seen.Contains("CASE") && !seen.Contains("AIO"), "Unused pump header hidden");
                     Check((int)Field(window,"fanRows") == (fans.Count+2)/3, "Dynamic fan rows");
+                    var snap = type.GetMethod("WidgetSnapshot", Members);
+                    string hiddenPump = (string)snap.Invoke(window, null);
+                    Check(hiddenPump.Contains("AIO 0 rpm | Board.Vendor | hidden: unconfirmed pump header"),
+                        "Explain hidden pump");
+                    if (Field(Field(window, "current"), "details") != null)
+                        Check(hiddenPump.Contains("NVML fan count code=") && hiddenPump.Contains("driver expected speed"),
+                            "NVML fan diagnostics in widget snapshot");
                     var entries = (Array)Field(frame, "Entries");
                     object pump = null;
                     foreach (var e in entries)
@@ -337,6 +345,10 @@ class Smoke
                     Check(fans.Count == seen.Count+1,"Running pump missing");
                     method.Invoke(window, new object[]{frame,utc,details});
                     Check(fans.Count == seen.Count+1 && (double)fans[fans.Count-1].GetType().GetProperty("speed").GetValue(fans[fans.Count-1],null)==0, "Stopped pump should stay visible");
+                    string stopped = (string)snap.Invoke(window, null);
+                    Check(stopped.Contains("AIO 0 rpm | SensorHost") && !stopped.Contains("AIO 0 rpm | Board.Vendor | hidden"),
+                        "Known pump stopped without being hidden");
+                    Console.WriteLine("PASS fan report distinguishes hidden and stopped pumps");
                     method.Invoke(window, new object[]{frame,utc.AddSeconds(6),null});
                     Check(fans.Count <= 1, "Expired board fans not removed");
                 }
