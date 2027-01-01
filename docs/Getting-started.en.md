@@ -2,7 +2,9 @@
 
 [Home](../README.en.md) · [简体中文](Getting-started.md)
 
-Windows x64 with .NET Framework 4.8 is required. Most testing has been on Windows 11.
+Glass Monitor requires Windows x64 and .NET Framework 4.8. Most testing has been on Windows 11.
+
+[Update or uninstall](#update) · [Right-click menu](#menu) · [Enhanced Sensors](#sensors) · [Troubleshooting](#help) · [Portable version](#portable)
 
 ## Download and install
 
@@ -32,9 +34,14 @@ Compare the entire hash with the installer SHA-256 in the matching release notes
 - **Uninstall** · Quit the widget. Open Windows Settings → Apps → Installed apps and uninstall **Glass Monitor**. If a shared host is installed, confirm its removal and approve UAC to continue. Other portable copies will lose that host. Setup removes the installed app's login entry and offers to keep or delete settings. PawnIO and portable folders remain.
 - **Settings** · The installed app uses `%LocalAppData%\GlassMonitor`. Direct downgrades are unsupported.
 
-## Everyday use
+<a name="menu"></a>
+## Right-click menu
 
 Drag with the left mouse button. Right-click to open the menu, then left-click to select an item. Switches leave the menu open. Click outside to dismiss it. Only one copy runs per Windows session.
+
+<img src="images/menu.en.png" width="600" alt="Right-click menu with Enhanced Sensors on, Always on Top and Launch at Login off">
+
+*This view uses sample readings. Enhanced Sensors is off on a fresh install.*
 
 | Menu item | What it does |
 | --- | --- |
@@ -48,6 +55,7 @@ Drag with the left mouse button. Right-click to open the menu, then left-click t
 
 To switch from Chinese, select **语言 → English**.
 
+<a name="sensors"></a>
 ## Optional enhanced sensors
 
 1. Right-click the widget and turn on **Enhanced Sensors**. If a usable host is already installed for this account, the widget connects to it.
@@ -55,6 +63,7 @@ To switch from Chinese, select **语言 → English**.
 3. If PawnIO is missing, stopped or cannot be checked, choose **No** to continue or visit the [PawnIO website](https://pawnio.eu/) to learn about the driver. Glass Monitor will not install, start or remove it automatically.
 4. Give the sensors a few seconds to initialize. Temperature, power, voltage and fan readings depend on hardware, drivers, permissions and power state.
 
+<a name="help"></a>
 ## Troubleshooting
 
 | Symptom | What to check |
@@ -62,7 +71,7 @@ To switch from Chinese, select **语言 → English**.
 | No second widget | Check other displays and running copies. Quit the previous copy before switching between installed and portable modes |
 | GPU asleep or partial readings | Check the GPU submenu. Laptops and systems with unknown power state use conservative monitoring even with manual selection |
 | Missing fan speeds | The motherboard or firmware may manage cooling. Only identifiable readings appear. A missing value does not mean the fan has stopped. A known stopped fan can show 0 RPM |
-| Host stays offline | Wait about 20 seconds, reopen the menu and check the status. Export diagnostics as described below. Keep system protections and task permissions intact |
+| Host stays offline | Wait about 20 seconds and reopen the menu. If you see **Check sensor host**, follow the steps below to export a report. Keep system protections and task permissions intact |
 | Portable preferences disappear | Check that the folder is writable, `portable.flag` is present and you opened the intended copy |
 
 ## Export diagnostics
@@ -78,7 +87,7 @@ For portable use, download the [v0.4.5 ZIP](https://github.com/whitetea713/Glass
 
 1. Run `Get-FileHash .\GlassMonitor-0.4.5-win-x64.zip -Algorithm SHA256` in the download folder. Verify the hash and extract all files to a private writable folder.
 2. Open **GlassMonitor.exe** directly. Keep `portable.flag` so your settings stay with the app. You can leave `Install.exe` unused.
-3. To switch to an installed copy, run `Install.exe` inside the portable folder and confirm migration. Enabling Enhanced Sensors without an existing host also offers this switch. Choose **No** to stay portable. Existing installed preferences take priority. Only a login entry pointing to the adjacent portable app can migrate.
+3. To switch manually, quit the widget first, then run `Install.exe` inside the portable folder and confirm migration. Enabling Enhanced Sensors without an existing host also offers this switch. Choose **No** to stay portable. Existing installed preferences take priority. Only a login entry pointing to the adjacent portable app can migrate.
 
 **Portable update** · Quit the widget. Replace the package files in the same directory, keeping `Glass.ini`, `Glass.ini.gpu`, `Glass.ini.mode` and `Glass.ini.language`. Disable Launch at Login before moving folders.
 

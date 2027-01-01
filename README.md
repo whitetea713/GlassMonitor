@@ -1,47 +1,50 @@
 # Glass Monitor
 
-**简体中文** · [English](README.en.md)
+[English](README.en.md) · [使用说明](docs/Getting-started.md) · [更新日志](CHANGELOG.md)
 
-一张常驻 Windows 桌面的硬件监控卡片。平时以低对比度单色显示，鼠标移入时恢复彩色。看一眼曲线和核心负载，就能分清整机繁忙还是少数核心在工作。
+我挺喜欢 macOS 的桌面小组件，就给自己的 Windows 桌面也做了一张监控卡片。风扇突然响起来的时候，瞄一眼右上角的两条曲线，就知道刚才是 CPU 忙，还是显卡忙。
 
-### [下载 Glass Monitor](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)
+**[下载 Glass Monitor · Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)**　约 3.3 MB · 需要 .NET Framework 4.8
 
-Windows x64 · .NET Framework 4.8 · 约 3.3 MB
+安装和更新都用 `GlassMonitor-Setup.exe`。更新前先右键选择「退出小组件」，原来的设置会保留。安装包尚未签名，Windows 可能提示发布者未知。[如何校验文件](docs/Getting-started.md#verify)
 
-首次安装和更新都用 **GlassMonitor-Setup.exe**，无需解压。更新前请从卡片右键菜单选择「退出小组件」，再运行安装程序。原有设置会保留。
+![左边是常驻桌面的单色卡片，右边是鼠标悬停后的彩色卡片。两边显示相同的 CPU、GPU、内存和风扇示例数据。](docs/images/desktop.png)
 
-文件尚未签名，Windows 可能提示无法识别发布者。[校验下载文件](docs/Getting-started.md#verify) · [使用说明](docs/Getting-started.md) · [更新日志](CHANGELOG.md) · [已知限制](docs/Limitations.md)
+*平时是左边的样子，鼠标移上去就有了颜色。两边用的是同一组增强采集示例数据。*
 
-| 常驻桌面 | 鼠标悬停 |
-| :---: | :---: |
-| ![单色卡片显示 CPU 和 GPU 曲线、逻辑处理器负载与内存圆环](docs/images/idle.png) | ![悬停后的彩色卡片，包含温度、功耗、电压与风扇读数](docs/images/hover.png) |
+我最喜欢的是 CPU 下面那排小柱子。看上图，CPU 总占用只有 **28%**，P 组第三根却快到顶了。每根柱子对应一个逻辑处理器，鼠标停上去就能看它的占用率和所属的物理核心。
 
-*早期 Windows 11 增强模式截图。当前版本内存单位为 GiB。可用读数取决于硬件。*
+## 第一次用
 
-## 开始使用
+装好后，从开始菜单打开 **Glass Monitor**。按住左键把卡片拖到顺眼的位置，右键就能锁定位置、切换显卡，或打开「登录后自动启动」。想让卡片浮在其他窗口上面，可以打开「始终置顶」。
 
-1. 双击安装程序，为当前用户安装。完成后可从开始菜单搜索 **Glass Monitor** 打开。
-2. 基础监控无需管理员权限或额外驱动。左键拖动卡片，右键打开菜单。需要开机显示时，打开「登录后自动启动」。
-3. 想看更多温度、功耗、电压和风扇转速时，右键开启「增强采集」。首次安装增强组件需要当前账户确认管理员授权。部分读数依赖 [PawnIO](https://pawnio.eu/)，程序不会自动安装驱动。
+默认就能看 CPU、GPU 负载和内存占用，无需管理员权限或额外驱动。
 
-## 桌面操作
+想看温度、功耗、电压或风扇转速，再右键打开[「增强采集」](docs/Getting-started.md#sensors)。首次安装增强组件需要用当前账户确认管理员授权。部分读数依赖 [PawnIO](https://pawnio.eu/)，程序不会自动安装驱动。
 
-![右键菜单及 GPU 子菜单，可选择自动模式、独显或核显](docs/images/menu.png)
+[更新与卸载](docs/Getting-started.md#update) · [便携版](docs/Getting-started.md#portable) · [已知限制](docs/Limitations.md)
 
-- **悬停核心柱**查看物理核心、逻辑处理器和占用率。Windows 能可靠区分核心类型时才显示分组。
-- **锁定位置**可防止误拖动。**始终置顶**可让卡片显示在普通应用窗口上方。
-- **GPU → 自动选择**会考虑设备状态和负载，也可手选。笔记本和休眠显卡可能缺少部分读数。
-- **语言**支持跟随系统、简体中文和 English，未支持的语言回退英文。
-- **Shift + 右键**可导出本地诊断报告。文件不会自动上传，分享前请检查内容。
+## 在你的电脑上用着怎么样？
 
-[更新与卸载](docs/Getting-started.md#update) · [其他下载方式](docs/Getting-started.md#portable)
+我主要在自己的台式机上测试。换到笔记本或小主机，有些风扇由整机控制，显卡未必能读到转速。转速没显示时，先别急着判断风扇停了。
 
-## 开发与隐私
+少了哪项读数，或者数值看着不对，欢迎[开个 Issue](https://github.com/whitetea713/GlassMonitor/issues/new)，告诉我电脑型号、Windows 和 Glass Monitor 版本，以及你原本想看到什么、实际看到了什么。如果厂商软件里能看到那把风扇，顺手告诉我它叫什么，会很有帮助。
 
-在 Windows 11 x64 仓库根目录运行 `build.cmd basic` 可离线构建基础客户端。完整构建使用 `build.cmd`，首次运行会下载并校验锁定依赖。[构建与采集策略](docs/Development.md) · [部署细节](docs/Deployment.md) · [SensorHost 协议](docs/SensorHost.md)
+按住 **Shift** 右键点击卡片，再选「导出诊断报告…」，就能保存一份本地报告。程序不会上传监控数据，也不会在后台检查更新。公开反馈时请只摘录必要的信息，别贴整份报告、配置文件或完整桌面截图。
 
-项目自有运行代码不上传监控数据，也不在后台检查更新。设置文件可能包含显示设备和显卡标识，请勿上传整个运行目录。[隐私说明](PRIVACY.md) · [安全边界与问题反馈](SECURITY.md)
+[隐私说明](PRIVACY.md) · [私下报告安全问题](SECURITY.md)
 
-项目自有源码采用 [MPL-2.0](LICENSE)。第三方材料保留[各自许可和署名](THIRD-PARTY-NOTICES.md)。
+<details>
+<summary>从源码构建</summary>
 
+在 Windows 11 x64 上，从仓库根目录运行 `build.cmd basic` 可离线构建基础客户端。完整构建使用 `build.cmd`，首次运行会下载并校验固定版本的依赖。
+
+[开发说明](docs/Development.md) · [部署](docs/Deployment.md) · [SensorHost 协议](docs/SensorHost.md)
+
+</details>
+
+项目源码采用 [MPL-2.0](LICENSE)。第三方组件保留[各自的许可和署名](THIRD-PARTY-NOTICES.md)。
+
+<!--
 This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
+-->

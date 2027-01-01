@@ -1,6 +1,6 @@
 ﻿# 安全边界与报告
 
-基础卡片应以普通权限运行。增强组件可选，仅在信任来源、核对发布内容后授权。当前发行包未签名，同渠道 SHA-256 用于发现损坏，不能独立证明发布者身份。请将安装工具解压至仅本人可写的干净目录，不要在共享可写目录中提权运行。
+基础卡片应以普通权限运行。增强组件可选，仅在信任来源、核对发布内容后授权。当前发行包未签名，同渠道 SHA-256 用于发现损坏，不能独立证明发布者身份。独立 EXE 可直接运行。使用便携 ZIP 时，请完整解压至仅本人可写的干净目录。不要在共享可写目录中提权运行。
 
 ## 增强采集
 
@@ -17,4 +17,4 @@
 
 ## Security notes
 
-Run the widget without elevation. The optional host runs from a protected directory through an on-demand task with a fixed action for the current user. Use the same account for UAC. The binaries are unsigned. Download them from a trusted release, verify the hashes and extract to a clean directory writable only by you. Checksums from the same source cannot establish publisher identity. After an interrupted setup, retry with the latest installer. Stop if ownership, permissions or files do not match. Do not post sensitive logs or identifying details in public issues.
+Run the widget without elevation. The optional host runs from a protected directory through an on-demand task with a fixed action for the current user. Use the same account for UAC. The binaries are unsigned. Download them from a trusted release and verify the hashes. Run the standalone EXE directly. If using the portable ZIP, extract it to a clean directory writable only by you. Checksums from the same source cannot establish publisher identity. After an interrupted setup, retry with the latest installer. Stop if ownership, permissions or files do not match. Do not post sensitive logs or identifying details in public issues.
