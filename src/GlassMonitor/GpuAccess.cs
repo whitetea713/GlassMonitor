@@ -20,11 +20,14 @@ namespace GlassMonitor
 
         internal struct Profile
         {
-            public readonly bool Desktop, Economy;
+            public readonly bool Desktop, Economy, Mobile, MobileAc;
             public Profile(int role, int ac, int battery, int saver)
             {
                 Economy = ac != 1 || saver != 0;
                 Desktop = !Economy && role == 1 && battery == 128;
+                // PlatformRoleMobile. This must never grant the host desktop access.
+                Mobile = role == 2;
+                MobileAc = Mobile && !Economy && (battery & ~15) == 0;
             }
         }
 

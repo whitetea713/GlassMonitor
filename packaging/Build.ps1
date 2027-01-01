@@ -27,6 +27,20 @@ try {
         (Get-Content THIRD-PARTY-NOTICES.md -Raw -Encoding utf8).Replace('src/SensorHost/dependencies.json','licenses/dependencies.json') | Set-Content "$bundle\THIRD-PARTY-NOTICES.md" -Encoding utf8
         Copy-Item packaging\third-party\* $licenses -Recurse
         Copy-Item src\SensorHost\dependencies.json $licenses
+        # This build is shared directly, without a public source tag. Include
+        # corresponding source in the same installer, never a working tree dump.
+        $src = New-Item -ItemType Directory -Path "$stage\source"
+        Copy-Item LICENSE,PRIVACY.md,THIRD-PARTY-NOTICES.md,build.cmd,GlassMonitor.sln $src.FullName
+        foreach ($part in 'src\GlassMonitor','src\SensorHost','src\Shared','packaging') {
+            $dest = New-Item -ItemType Directory -Path "$src\$part"
+            Get-ChildItem -LiteralPath $part -File | Where-Object {
+                $_.Extension -in '.cs','.csproj','.manifest','.iss' -or
+                $_.Name -in 'dependencies.json','Build.ps1','Restore.ps1','Unified.md','GlassMonitor.ico'
+            } | Copy-Item -Destination $dest.FullName
+        }
+        Copy-Item packaging\third-party "$src\packaging" -Recurse
+        Copy-Item tests\DeploymentAcceptance.cs -Destination (New-Item -ItemType Directory -Path "$src\tests").FullName
+        [IO.Compression.ZipFile]::CreateFromDirectory($src.FullName, "$licenses\GlassMonitor-$version-source.zip")
         # No console window when the task starts. Keep the developer CLI build separate.
         & "$fx\MSBuild.exe" src\SensorHost\SensorHost.csproj /nologo /v:minimal /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:OutputType=WinExe /p:DefineConstants=MANAGED_ONLY "/p:OutputPath=$stage\host"
         if ($LASTEXITCODE) { throw 'Managed host build failed' }
@@ -50,7 +64,14 @@ try {
             } finally { $zip.Dispose() }
         }
         $resources = foreach ($file in $payload) { "/resource:$stage\host\$file,payload.$file" }
-        & "$fx\csc.exe" /nologo /platform:x64 /target:winexe /r:Microsoft.CSharp.dll,System.Windows.Forms.dll,System.Drawing.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$bundle\EnhancedSetup.exe" @resources packaging\Setup.cs packaging\Deployment.cs src\Shared\HostInstallation.cs src\Shared\UiLanguage.cs src\GlassMonitor\LocalizedDialog.cs
+        # The official, unmodified installer is separate from the host's payload.
+        $driver = "src\SensorHost\obj\packages\PawnIO_setup-2.2.0.exe"
+        if (!(Test-Path -LiteralPath $driver)) {
+            Invoke-WebRequest 'https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe' -OutFile $driver -UseBasicParsing
+        }
+        if ((Get-FileHash -LiteralPath $driver).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032' -or
+            (Get-AuthenticodeSignature -LiteralPath $driver).Status -ne 'Valid') { throw 'Unexpected PawnIO installer or signature' }
+        & "$fx\csc.exe" /nologo /platform:x64 /target:winexe /win32icon:src\GlassMonitor\GlassMonitor.ico /r:Microsoft.CSharp.dll,System.Windows.Forms.dll,System.Drawing.dll,System.ServiceProcess.dll /win32manifest:src\GlassMonitor\Glass.manifest "/out:$bundle\EnhancedSetup.exe" @resources "/resource:$driver,GlassMonitor.PawnIO" packaging\Setup.cs packaging\Deployment.cs packaging\PawnSetup.cs src\Shared\HostInstallation.cs src\Shared\UiLanguage.cs src\GlassMonitor\LocalizedDialog.cs
         if ($LASTEXITCODE) { throw 'Installer build failed' }
         function Build-ReleaseClient([string]$target, [string]$companion) {
             $digest = Join-Path $stage 'companion.txt'

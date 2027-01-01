@@ -28,7 +28,7 @@ class ReadingsTest
         var ac = new GpuAccess.Profile(2, 1, 1, 0);
         var battery = new GpuAccess.Profile(2, 0, 1, 0);
         Require(desktop.Desktop && !desktop.Economy, "desktop profile");
-        Require(!ac.Desktop && !ac.Economy, "AC laptop passive");
+        Require(!ac.Desktop && !ac.Economy, "AC laptop not classified as a desktop");
         Require(!battery.Desktop && battery.Economy, "battery economy");
         Require(new GpuAccess.Profile(1, 1, 128, 1).Economy, "saver economy");
         Require(new GpuAccess.Profile(0, 255, 255, 0).Economy, "unknown AC economy");
@@ -122,6 +122,85 @@ class ReadingsTest
         }
     }
 
+    static GpuFrame Laptop(GpuFrame prior, GpuAccess.Profile profile, DateTime t, int power = 1,
+                           double load = 60, bool external = true, int count = 1, string id = "d",
+                           Source source = Source.Pdh, uint node = 12)
+    {
+        var f = Frame(id, false, power, load);
+        f.card.Vendor = 1;
+        f.card.Node = node;
+        f.ExternalWork = external;
+        f.Usage = new Reading(load, Unit.Percent, source, t);
+        f.Observe(prior, profile, count);
+        return f;
+    }
+
+    static void MobilePolicy()
+    {
+        var ac = new GpuAccess.Profile(2, 1, 8, 0);
+        var dc = new GpuAccess.Profile(2, 0, 1, 0);
+        var saver = new GpuAccess.Profile(2, 1, 1, 1);
+        var pc = new GpuAccess.Profile(1, 1, 128, 0);
+        var t = DateTime.UtcNow;
+        Require(ac.Mobile && !ac.Economy && !ac.Desktop && !pc.Mobile, "separate mobile permission");
+        GpuFrame f = null;
+        for (int i = 0; i < 8; i++)
+        {
+            var next = Laptop(f, ac, t.AddSeconds(i), i % 2 == 0 ? 1 : 4, double.NaN, false);
+            Require(next.Activity == GpuActivity.Standby && next.asleep == (i % 2 == 1) &&
+                GpuSelection.NvmlBlock(f, next, ac, 1, next.Usage.TimestampUtc) != null, "D0/D3 video " + i);
+            f = next;
+        }
+        t = t.AddSeconds(8);
+        var first = Laptop(f, ac, t);
+        Require(first.Activity != GpuActivity.Active && !first.MobileConfirmed, "one busy poll is insufficient");
+        var now = t.AddSeconds(1);
+        var live = Laptop(first, ac, now);
+        Require(live.Activity == GpuActivity.Active && GpuSelection.NvmlBlock(first, live, ac, 1, now) == null,
+            "game in progress");
+        Require(GpuSelection.NvmlBlock(first, live, ac, 2, now) != null && !live.FreshWork(now.AddSeconds(1)) &&
+            !live.FreshWork(t), "multiple NVIDIA, stale or future");
+        Require(!Laptop(first, ac, t).MobileConfirmed && !Laptop(first, ac, t.AddMilliseconds(100)).MobileConfirmed &&
+            !Laptop(first, ac, t.AddSeconds(2)).MobileConfirmed, "duplicate, immediate repoll and missed interval");
+        Require(!Laptop(first, ac, now, 0).MobileConfirmed && !Laptop(first, ac, now, 4).MobileConfirmed &&
+            !Laptop(first, ac, now, 1, 0).MobileConfirmed && !Laptop(first, ac, now, 1, 1.99).MobileConfirmed &&
+            !Laptop(first, ac, now, 1, double.NaN).MobileConfirmed, "unknown, sleeping, idle and missing stop immediately");
+        Require(!Laptop(first, ac, now, external:false).MobileConfirmed &&
+            !Laptop(first, ac, now, source:Source.Simulated).MobileConfirmed, "no self-load or non-PDH");
+        Require(!Laptop(first, ac, now, count:2).MobileConfirmed && !Laptop(first, ac, now, id:"other").MobileConfirmed &&
+            !Laptop(first, ac, now, node:13).MobileConfirmed && !Laptop(first, ac, now, node:0).MobileConfirmed,
+            "identity and refresh");
+        foreach (var profile in new[] { dc, saver, new GpuAccess.Profile(0,1,1,0), new GpuAccess.Profile(2,1,255,0),
+                                         new GpuAccess.Profile(2,255,8,0), new GpuAccess.Profile(2,1,128,0) })
+        {
+            var denied = Laptop(first, profile, now);
+            Require(!denied.MobileConfirmed && GpuSelection.NvmlBlock(first, denied, profile, 1, now) != null &&
+                !Laptop(denied, ac, now.AddSeconds(1)).MobileConfirmed, "power policy and reconnect warm-up");
+        }
+        var dip = Laptop(live, ac, now.AddSeconds(1), 1, 1.9);
+        Require(dip.Activity == GpuActivity.Active && !dip.MobileConfirmed, "single dip retains label only");
+        var rebound = Laptop(dip, ac, now.AddSeconds(2));
+        Require(rebound.Activity == GpuActivity.Active && !rebound.MobileConfirmed, "rebound still needs two busy samples");
+        Require(Laptop(dip, ac, now.AddSeconds(2), 1, 0).Activity == GpuActivity.Standby, "consecutive idle");
+        var after = Laptop(live, ac, now.AddSeconds(1), 4);
+        Require(after.asleep && !after.MobileConfirmed && after.Activity == GpuActivity.Standby, "instant stop");
+        after = Laptop(after, dc, now.AddSeconds(3), 4);
+        Require(after.Activity == GpuActivity.Standby, "two seconds asleep");
+        after = Laptop(after, dc, now.AddSeconds(5), 4);
+        Require(after.Activity == GpuActivity.Sleeping, "four seconds asleep on battery cadence");
+        after = Laptop(after, dc, now.AddSeconds(7), 1, 0);
+        Require(after.Activity == GpuActivity.Sleeping && !after.asleep, "a blip leaves display unchanged");
+        after = Laptop(after, dc, now.AddSeconds(9), 4);
+        Require(after.Activity == GpuActivity.Sleeping, "resume sleep without text change");
+        after = Laptop(after, dc, now.AddSeconds(11), 1, 0);
+        Require(after.Activity == GpuActivity.Standby, "recurring blips settle on standby");
+        var idle = Laptop(null, pc, t, 1, 0);
+        Require(idle.Activity == GpuActivity.Active &&
+            GpuSelection.NvmlBlock(idle, Laptop(idle, pc, now, 1, 0), pc, 1, now) == null,
+            "desktop behavior unchanged");
+        Console.WriteLine("PASS mobile state, sustained work, sleep and power guards");
+    }
+
     static void Main()
     {
         var now = DateTime.UtcNow;
@@ -154,6 +233,7 @@ class ReadingsTest
         card.Vendor = 2;
         Require(!GpuAccess.Allowed(card, 1, 1, 1, 1, 128, 0), "different vendor");
         Selection();
+        MobilePolicy();
         FanDiagnostics();
         Console.WriteLine("Passed {0} reading and GPU policy checks", count);
     }

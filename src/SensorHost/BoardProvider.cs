@@ -1,8 +1,10 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Management;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 using LibreHardwareMonitor.Hardware;
 
 namespace GlassMonitor
@@ -10,13 +12,42 @@ namespace GlassMonitor
     internal sealed class BoardProvider : IDisposable
     {
         readonly Computer computer;
-        object asus;
-        DateTime vendorRetry;
-        long lastScan = -10000, retryChip;
+        readonly ProbeRetry identity = new ProbeRetry(), vendorRetry = new ProbeRetry();
+        long lastScan = -10000, lastRead = -1, retryChip;
+        DateTime lastUtc;
         int failureDelay = 10000;
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly BoardRecovery recovery = new BoardRecovery();
-        bool libre, open, avoidChip, vendorAbsent;
+        bool avoidChip, initialBios = true;
+        FanRoute route;
+        CoolingLayout layout;
+        FirmwareFans firmware;
+        readonly HashSet<string> present = new HashSet<string>();
+
+        // Computer.SMBios is an opening-time snapshot. Only repeat the identity
+        // lookup on a transient failure. Never re-open the whole Computer.
+        void Identify(long now)
+        {
+            if (route != FanRoute.Pending || !identity.Due(now)) return;
+            try
+            {
+                layout = GpuAccess.Current().Mobile ? CoolingLayout.Notebook : CoolingLayout.Desktop;
+                bool reuse = initialBios;
+                initialBios = false;
+                var bios = reuse ? computer.SMBios : new SMBios();
+                if (bios == null) { identity.Fail(now); return; }
+                if (bios.SystemEnclosure != null)
+                    layout = BoardReadings.Layout((int)bios.SystemEnclosure.Type, layout);
+                string maker = bios.System == null ? null : bios.System.ManufacturerName;
+                string board = bios.Board == null ? null : bios.Board.ManufacturerName;
+                var selected = BoardReadings.Route(layout, maker, board);
+                if (selected == FanRoute.Pending) { identity.Fail(now); return; }
+                if (selected == FanRoute.Lenovo) firmware = new FirmwareFans();
+                if (selected == FanRoute.AsusStatus) firmware = new FirmwareFans(true);
+                route = selected;
+            }
+            catch (Exception e) { identity.Fail(now); Diagnostics.Fault("board-platform", e); }
+        }
 
         public BoardProvider(Computer computer) { this.computer = computer; }
 
@@ -42,8 +73,6 @@ namespace GlassMonitor
                 }
             }
             finally { foreach (var process in processes) process.Dispose(); }
-            libre = lhm;
-            open = ohm;
             avoidChip = lhm || ohm || other;
             lastScan = now;
         }
@@ -59,7 +88,7 @@ namespace GlassMonitor
             Diagnostics.Summary(stage + (timeout ? ": timeout" : ": query failed") + " code=0x" + code.ToString("X8"));
         }
 
-        static bool ReadChip(IHardware hardware, BoardReadings result)
+        bool ReadChip(IHardware hardware, BoardReadings result)
         {
             var probe = BoardProbe.Unknown;
             int fans = 0, missing = 0;
@@ -114,7 +143,7 @@ namespace GlassMonitor
 
         BoardReadings ReadBoards(out bool blocked)
         {
-            var result = new BoardReadings();
+            var result = new BoardReadings(layout, present);
             blocked = false;
             bool found = false;
             foreach (var board in computer.Hardware)
@@ -125,58 +154,6 @@ namespace GlassMonitor
                 }
             if (!found) Diagnostics.Summary("Board.LHM: no motherboard enumerated");
             return result;
-        }
-
-        static void Shared(string provider, BoardReadings result)
-        {
-            var probe = provider == "LibreHardwareMonitor" ? BoardProbe.SharedLhm : BoardProbe.SharedOhm;
-            int rowsSeen = 0, fans = 0, filtered = 0, missing = 0, errors = 0;
-            try
-            {
-                using (var query = new ManagementObjectSearcher(@"root\" + provider,
-                    "SELECT Identifier, Name, SensorType, Value FROM Sensor WHERE SensorType='Voltage' OR SensorType='Fan'"))
-                {
-                    query.Options.Timeout = TimeSpan.FromSeconds(1);
-                    using (var rows = query.Get())
-                    foreach (ManagementObject row in rows) using (row)
-                    try
-                    {
-                        string path = Convert.ToString(row["Identifier"]);
-                        object raw = row["Value"];
-                        bool missingValue = raw == null || raw == DBNull.Value;
-                        bool allowed = path.StartsWith("/lpc/", StringComparison.OrdinalIgnoreCase) ||
-                            path.StartsWith("/motherboard/", StringComparison.OrdinalIgnoreCase) ||
-                            path.StartsWith("/ec/", StringComparison.OrdinalIgnoreCase);
-                        if (Diagnostics.Active)
-                        {
-                            // The query already returned these fields. Never print the identifier.
-                            rowsSeen++;
-                            if (Convert.ToString(row["SensorType"]) == "Fan")
-                            {
-                                fans++;
-                                if (missingValue) missing++;
-                                if (!allowed) filtered++;
-                                if (missingValue || !allowed)
-                                    Diagnostics.Raw(BoardReadings.ProbeName(probe) + "." + rowsSeen,
-                                        Convert.ToString(row["Name"]), missingValue ? double.NaN : Convert.ToDouble(raw),
-                                        "rpm", !allowed ? "filtered: not a board path" : "missing value");
-                            }
-                        }
-                        if (missingValue || !allowed) continue;
-                        result.Add(BoardOrigin.Shared, provider + path, Convert.ToString(row["Name"]),
-                            Convert.ToString(row["SensorType"]) == "Voltage", Convert.ToDouble(raw), probe, rowsSeen);
-                    }
-                    catch (Exception e) { errors++; Diagnostics.Fault("shared-row", e); Trace.WriteLine(e.Message); }
-                }
-            }
-            catch (Exception e)
-            {
-                errors++;
-                ReportFailure(BoardReadings.ProbeName(probe), e);
-                Diagnostics.Fault("shared-wmi", e);
-                Trace.WriteLine(e.Message);
-            }
-            BoardReadings.FanSummary(probe, fans, filtered, errors, missing);
         }
 
         [DllImport("ole32.dll", ExactSpelling = true)]
@@ -193,27 +170,84 @@ namespace GlassMonitor
             if (obj != null && Marshal.IsComObject(obj)) Marshal.ReleaseComObject(obj);
         }
 
-        void Vendor(BoardReadings result)
+        // Desktop aaHM is an optional, out-of-process fan source. One outstanding
+        // request at most. Never block CPU sampling on a slow service at login.
+        struct VendorRow
         {
-            if (DateTime.UtcNow < vendorRetry)
+            public string Name, Path;
+            public double Value;
+            public bool Voltage;
+        }
+        readonly object gate = new object();
+        readonly List<VendorRow> rows = new List<VendorRow>();
+        object asus;
+        bool busy, disposed, discard;
+        long started;
+        DateTime startedUtc;
+        int missing, errors;
+        string vendorState = "initializing";
+
+        void Vendor(BoardReadings result, bool enabled, long now)
+        {
+            lock (gate)
             {
-                Diagnostics.Summary(vendorAbsent ? "Board.Vendor.aaHM: interface absent on last check; retry deferred" :
-                    "Board.Vendor.aaHM: error backoff");
-                return;
+                if (busy)
+                {
+                    if (!enabled) discard = true;
+                    Diagnostics.Summary(now - started > 1500 ? "Board.aaHM: timeout; request pending" : "Board.aaHM: pending");
+                    return;
+                }
+                if (!enabled || discard)
+                {
+                    rows.Clear();
+                    discard = false;
+                    CloseVendor();
+                    return;
+                }
+                if (Diagnostics.Active) Diagnostics.Summary("Board.Vendor.aaHM: " + vendorState +
+                    (vendorRetry.Due(now) ? "" : " | " + vendorRetry.State));
+                if (rows.Count != 0)
+                {
+                    if (FirmwareFans.Fresh(now - started, DateTime.UtcNow - startedUtc))
+                    {
+                        int fans = 0;
+                        for (int i = 0; i < rows.Count; i++)
+                        {
+                            var row = rows[i];
+                            if (!row.Voltage) fans++;
+                            result.Add(BoardOrigin.Vendor, row.Path, row.Name, row.Voltage, row.Value, BoardProbe.Asus, i);
+                        }
+                        BoardReadings.FanSummary(BoardProbe.Asus, fans, 0, errors, missing);
+                        if (result.HasVendorFan) vendorRetry.Success();
+                        else if (result.WaitingForVendorFan) vendorRetry.WaitForSpin(now);
+                        else vendorRetry.Fail(now);
+                    }
+                    else
+                    {
+                        Diagnostics.Summary("Board.aaHM: late sample discarded");
+                        vendorRetry.Fail(now);
+                    }
+                    rows.Clear();
+                }
+                if (!vendorRetry.Due(now)) return;
+                started = now;
+                startedUtc = DateTime.UtcNow;
+                busy = ThreadPool.QueueUserWorkItem(PollVendor);
             }
-            int rowsSeen = 0, fans = 0, missing = 0, errors = 0;
+        }
+
+        void PollVendor(object unused)
+        {
+            missing = errors = 0;
             try
             {
                 if (asus == null)
                 {
-                    vendorRetry = DateTime.UtcNow.AddMinutes(1);
                     var provider = Type.GetTypeFromProgID("aaHM.acpiHmData2.1", false);
-                    vendorAbsent = provider == null;
-                    if (vendorAbsent) { Diagnostics.Summary("Board.Vendor.aaHM: interface absent"); return; }
+                    if (provider == null) { vendorState = "interface absent"; return; }
                     // Only allow the installed out-of-process monitoring server, never an in-proc extension.
                     Guid clsid = provider.GUID, dispatch = new Guid("00020400-0000-0000-C000-000000000046");
                     Marshal.ThrowExceptionForHR(CoCreateInstance(ref clsid, IntPtr.Zero, 4, ref dispatch, out asus));
-                    vendorRetry = DateTime.MinValue;
                 }
                 asus.GetType().InvokeMember("Refresh", BindingFlags.InvokeMethod, null, asus, null);
                 object sensors = Get(asus, "Sensors");
@@ -223,36 +257,56 @@ namespace GlassMonitor
                     {
                         try
                         {
-                            if (Diagnostics.Active) rowsSeen++;
+                            string name = Convert.ToString(Get(sensor, "name"));
+                            bool voltage = name.EndsWith(" (mV)", StringComparison.OrdinalIgnoreCase) ||
+                                name.EndsWith(" (V)", StringComparison.OrdinalIgnoreCase);
+                            if (!voltage && !BoardReadings.FanLike(name)) continue;
                             var raw = Get(sensor, "current");
                             if (raw == null || raw == DBNull.Value) { missing++; continue; }
-                            string name = Convert.ToString(Get(sensor, "name"));
-                            if (Diagnostics.Active && BoardReadings.FanLike(name)) fans++;
-                            result.Add(BoardOrigin.Vendor, "aaHM/" + Get(sensor, "id"), name,
-                                name.EndsWith(" (mV)", StringComparison.OrdinalIgnoreCase), Convert.ToDouble(raw), BoardProbe.Asus, rowsSeen);
+                            rows.Add(new VendorRow { Name = name, Path = "aaHM/" + Get(sensor, "id"),
+                                Voltage = voltage, Value = Convert.ToDouble(raw) });
                         }
                         catch (Exception e) { errors++; Diagnostics.Fault("vendor-row", e); Trace.WriteLine(e.Message); }
                         finally { Release(sensor); }
                     }
                 }
                 finally { Release(sensors); }
+                vendorState = rows.Count == 0 ? "empty" : "ready";
             }
             catch (Exception e)
             {
-                errors++;
-                ReportFailure("Board.Vendor.aaHM", e);
                 Diagnostics.Fault("vendor", e);
-                Trace.WriteLine(e.Message);
-                Dispose();
-                vendorAbsent = false;
-                vendorRetry = DateTime.UtcNow.AddSeconds(30);
+                rows.Clear();
+                if (e is TargetInvocationException && e.InnerException != null) e = e.InnerException;
+                vendorState = "error=0x" + e.HResult.ToString("X8");
+                if (e.HResult == unchecked((int)0x80004001) || e.HResult == unchecked((int)0x80070032))
+                    vendorRetry.Unsupported();
             }
-            BoardReadings.FanSummary(BoardProbe.Asus, fans, 0, errors, missing);
+            finally
+            {
+                lock (gate)
+                {
+                    if (rows.Count == 0 && !discard) vendorRetry.Fail(clock.ElapsedMilliseconds);
+                    if (disposed || discard || rows.Count == 0) CloseVendor();
+                    busy = false;
+                }
+            }
         }
 
         public BoardReadings Read(bool desktop)
         {
-            var result = new BoardReadings();
+            long now = clock.ElapsedMilliseconds;
+            var utc = DateTime.UtcNow;
+            if (lastRead >= 0 && (now - lastRead >= 30000 || (utc - lastUtc).TotalSeconds >= 30))
+            {
+                identity.Resume();
+                lock (gate) if (!busy) vendorRetry.Resume();
+                present.Clear();
+            }
+            lastRead = now;
+            lastUtc = utc;
+            Identify(now);
+            var result = new BoardReadings(layout, present);
             try
             {
                 ScanMonitors(clock.ElapsedMilliseconds, 10000);
@@ -297,18 +351,32 @@ namespace GlassMonitor
                 try { computer.IsMotherboardEnabled = false; }
                 catch (Exception closeError) { Trace.WriteLine(closeError.Message); }
             }
-            if (libre) Shared("LibreHardwareMonitor", result);
-            else Diagnostics.Summary("Board.Shared.LHM: provider not detected");
-            if (open) Shared("OpenHardwareMonitor", result);
-            else Diagnostics.Summary("Board.Shared.OHM: provider not detected");
-            if (desktop) Vendor(result);
-            else if (asus != null) Dispose();
+            if (route == FanRoute.AsusDesktop)
+                Vendor(result, desktop && !avoidChip && result.NeedsDesktopFans, clock.ElapsedMilliseconds);
+            if (Diagnostics.Active) Diagnostics.Summary("Board layout=" + layout +
+                " | route=" + route + (route == FanRoute.Pending ? " | " + identity.State : ""));
+            if (firmware != null)
+            {
+                if (avoidChip) Diagnostics.Summary("Board firmware skipped: monitor conflict avoidance");
+                else firmware.Append(result);
+            }
             return result;
         }
 
         public void Dispose()
         {
-            Release(asus);
+            if (firmware != null) firmware.Dispose();
+            lock (gate)
+            {
+                disposed = true;
+                if (!busy) CloseVendor();
+            }
+        }
+
+        void CloseVendor()
+        {
+            try { Release(asus); }
+            catch (Exception e) { Diagnostics.Fault("vendor-close", e); }
             asus = null;
         }
     }

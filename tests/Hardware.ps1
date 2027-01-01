@@ -1,9 +1,9 @@
-﻿param([switch]$Probe,[switch]$Elevate,[switch]$Soak)
+param([switch]$Probe,[switch]$Elevate,[switch]$Soak)
 $ErrorActionPreference='Stop'
 $src=Join-Path $PSScriptRoot '..\src'
 $folder=Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
-& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\HardwareTest.exe" "$PSScriptRoot\HardwareTest.cs" "$src\Shared\*.cs" "$src\SensorHost\BoardReadings.cs" "$src\GlassMonitor\Adapters.cs" "$src\GlassMonitor\GpuAccess.cs"
+& "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /target:exe /r:System.Management.dll /out:"$folder\HardwareTest.exe" "$PSScriptRoot\FirmwareFansTest.cs" "$src\SensorHost\FirmwareFans.cs" "$src\SensorHost\AsusFanStatus.cs" "$PSScriptRoot\HardwareTest.cs" "$src\Shared\*.cs" "$src\SensorHost\BoardReadings.cs" "$src\GlassMonitor\Adapters.cs" "$src\GlassMonitor\GpuAccess.cs"
 if ($LASTEXITCODE) {throw 'Hardware test build failed'}
 & "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /platform:x64 /target:exe /out:"$folder\DiagnosticsTest.exe" "$PSScriptRoot\DiagnosticsTest.cs" "$src\Shared\*.cs" "$src\SensorHost\BoardReadings.cs"
 if ($LASTEXITCODE) {throw 'Diagnostics test build failed'}

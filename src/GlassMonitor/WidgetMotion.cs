@@ -22,7 +22,11 @@ namespace GlassMonitor
             bool moving = cpuTrace.Update(state.Cpu, state.Samples, now, animate, newSample);
             moving |= gpuTrace.Update(state.Graphics, state.Samples, now, animate && videoHeight != 0 && !state.Asleep, newSample);
             foreach (var bar in bars)
-                moving |= bar.SetTarget(state.ProcessorLoad(bar.index), now, animate);
+            {
+                double first = state.ProcessorLoad(bar.index);
+                moving |= bar.sibling == null ? bar.SetTarget(first, now, animate)
+                    : bar.SetTarget(first, state.ProcessorLoad(bar.index + 1), now, animate);
+            }
             moving |= ramRing.SetTarget(state.Ram, state.RamMax, now, animate);
             moving |= videoRing.SetTarget(state.Vram, state.VramMax, now, animate && showVram && videoHeight == 54);
             if (!moving)

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Runtime.InteropServices;
+using System.Collections.Generic;
 
 namespace GlassMonitor
 {
@@ -129,14 +130,17 @@ namespace GlassMonitor
                 validSet &= cores.ContainsKey(id);
             }
 
+            // The two APIs number cores differently. If both are present,
+            // only use physical IDs when they describe the same sibling sets.
+            bool known = !validSet || !validMask || SameCores(cores, masks);
             var siblings = new System.Collections.Generic.Dictionary<int, int>();
             foreach (var pair in items)
             {
                 var b = pair.Value;
                 int id = pair.Key;
-                if (validSet)
+                if (known && validSet)
                     b.core = cores[id];
-                else if (validMask)
+                else if (known && validMask)
                     b.core = masks[id];
                 if (validMask && validSet && levels[id] != grades[id])
                     agree = false;
@@ -153,6 +157,22 @@ namespace GlassMonitor
             var result = new System.Collections.Generic.List<ProcessorInfo>(items.Values).ToArray();
             Arrange(result, agree);
             return result;
+        }
+
+        internal static bool SameCores(Dictionary<int, int> cores, Dictionary<int, int> masks)
+        {
+            var byCore = new Dictionary<int, int>();
+            var byMask = new Dictionary<int, int>();
+            foreach (var pair in cores)
+            {
+                int core = (pair.Key / 64) * 65536 + pair.Value, mask = masks[pair.Key];
+                int previous;
+                if ((byCore.TryGetValue(core, out previous) && previous != mask) ||
+                    (byMask.TryGetValue(mask, out previous) && previous != core)) return false;
+                byCore[core] = mask;
+                byMask[mask] = core;
+            }
+            return true;
         }
 
         internal static void Arrange(ProcessorInfo[] rows, bool reliable)

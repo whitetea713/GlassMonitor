@@ -27,7 +27,7 @@ namespace GlassMonitor
             public int Inherit;
         }
 
-        static bool CreateProtectedFolder()
+        static bool CreateProtectedFolder(string path)
         {
             var security = new DirectorySecurity();
             security.SetSecurityDescriptorSddlForm("O:BAG:BAD:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;GRGX;;;BU)");
@@ -37,7 +37,7 @@ namespace GlassMonitor
                 var attributes = new SecurityAttributes {
                     Length = Marshal.SizeOf(typeof(SecurityAttributes)), Descriptor = descriptor.AddrOfPinnedObject()
                 };
-                return CreateDirectoryW(Host.Folder, ref attributes);
+                return CreateDirectoryW(path, ref attributes);
             }
             finally { descriptor.Free(); }
         }
@@ -151,7 +151,7 @@ namespace GlassMonitor
         {
             CheckUser();
             var payload = Payload();
-            if (FindTask(Host.Scheduler().GetFolder("\\")) != null || !CreateProtectedFolder())
+            if (FindTask(Host.Scheduler().GetFolder("\\")) != null || !CreateProtectedFolder(Host.Folder))
                 throw new DeploymentError("无法创建专用目录。已有目录不会被覆盖。", "Could not create the installation folder. Existing folders will not be overwritten.");
             var written = new List<string>();
             try
@@ -179,7 +179,18 @@ namespace GlassMonitor
             }
         }
 
-        // This release changes the host version only. Never swap a partial set of new dependencies.
+        // Keep temporary installers out of the host payload. A failed cleanup must not
+        // prevent a subsequent host upgrade or removal.
+        internal static string CreateSetupFolder()
+        {
+            CheckUser();
+            string path = Path.Combine(Path.GetDirectoryName(Host.Folder), "GlassMonitor.Setup." + Guid.NewGuid().ToString("N"));
+            if (!CreateProtectedFolder(path) || !Protected(new DirectoryInfo(path)))
+                throw new DeploymentError("无法创建受保护的安装目录。", "Could not create a protected setup folder.");
+            return path;
+        }
+
+        // Never swap a partial set of new dependencies.
         static bool SamePayload(string file)
         {
             using (var hash = System.Security.Cryptography.SHA256.Create())

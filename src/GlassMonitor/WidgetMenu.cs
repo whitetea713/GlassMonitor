@@ -28,7 +28,18 @@ namespace GlassMonitor
 
         static string CardStatus(GpuFrame f)
         {
-            return f.asleep ? UiLanguage.Sleeping : f.power == 1 ? UiLanguage.Text("运行", "Active") : UiLanguage.Text("状态未知", "Unknown");
+            return ActivityText(f.Activity);
+        }
+
+        static string ActivityText(GpuActivity activity)
+        {
+            switch (activity)
+            {
+                case GpuActivity.Active: return UiLanguage.Text("运行", "Active");
+                case GpuActivity.Standby: return UiLanguage.Text("待机", "Standby");
+                case GpuActivity.Sleeping: return UiLanguage.Sleeping;
+                default: return UiLanguage.Text("状态未知", "Unknown");
+            }
         }
 
         // ContextMenu items can activate on right-button release. Filter before
@@ -89,7 +100,7 @@ namespace GlassMonitor
             if (!inMenu) item.Visibility = available || chosen.Length != 0 ? Visibility.Visible : Visibility.Collapsed;
             string list = string.Join("|", Array.ConvertAll(devices, f => f.card.Id + ":" + f.card.Name));
             string key = list + "|" + chosen + "|" + (current == null ? "" : current.card.Id) +
-                "|" + string.Join(",", Array.ConvertAll(devices, f => f.power.ToString()));
+                "|" + string.Join(",", Array.ConvertAll(devices, f => f.Activity.ToString()));
             if (headerKey == key) return;
             headerKey = key;
             if (deviceKey != list)

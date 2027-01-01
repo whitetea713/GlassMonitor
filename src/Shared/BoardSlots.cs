@@ -8,6 +8,16 @@ namespace GlassMonitor
         public const ushort Vcore = 7;
         public const int Stride = 1000;
         static readonly string[] Labels = { "", "CPU", "OPT", "CASE", "AIO", "PUMP", "W_P" };
+        // v1 extensions. Old clients reject these slots, not the surrounding sensor frame.
+        static readonly string[] SystemLabels = { "LEFT", "MID", "RIGHT", "SYS", "PSU", "SSD", "AUX", "GPU", "CPU", "MEM" };
+
+        public static bool IsPump(int slot) { return slot >= 401 && slot < 700 && slot % 100 != 0; }
+        public static bool IsGpuFan(int slot) { return slot >= 871 && slot <= 879; }
+        public static bool IsSystemFan(int slot)
+        {
+            return (slot >= 701 && slot < 800) ||
+                (slot >= 801 && slot < 800 + SystemLabels.Length * 10 && slot % 10 != 0);
+        }
 
         // Conservative display range. A full-scale 8-bit, 8 mV ADC can return 2.040 V.
         public static bool ValidCore(double volts) { return volts >= 0.2 && volts < 2; }
@@ -15,12 +25,17 @@ namespace GlassMonitor
         public static int Header(ushort instance)
         {
             int slot = instance % Stride;
-            return instance / Stride <= 2 && slot / 100 > 0 && slot / 100 < Labels.Length && slot % 100 != 0 ? slot : 0;
+            if (instance / Stride > 2) return 0;
+            bool header = slot / 100 > 0 && slot / 100 < Labels.Length && slot % 100 != 0;
+            return header || IsSystemFan(slot) ? slot : 0;
         }
 
         public static string Label(int slot)
         {
-            return Labels[slot / 100] + (slot % 100 == 1 ? "" : (slot % 100).ToString());
+            if (slot >= 701 && slot < 800) return "FAN" + (slot - 700);
+            int number = slot >= 800 ? slot % 10 : slot % 100;
+            string label = slot >= 800 ? SystemLabels[(slot - 800) / 10] : Labels[slot / 100];
+            return number <= 1 ? label : label + number;
         }
 
         public static double Voltage(SensorSnapshot snapshot, Metric metric, int pci, DateTime utc)

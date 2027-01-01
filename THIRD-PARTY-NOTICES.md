@@ -1,6 +1,16 @@
-﻿# Glass Monitor 0.4.2 · SensorHost 第三方组件
+# Glass Monitor · SensorHost 第三方组件
 
-仅增强采集进程依赖下表组件。便携主程序 GlassMonitor.exe 可独立运行，无需这些包。本仓库不包含第三方二进制文件或 PawnIO 安装程序。
+仅增强采集进程依赖下表组件。便携主程序 GlassMonitor.exe 可独立运行，无需这些包。源代码仓库不包含第三方二进制文件。发行包中的 EnhancedSetup 另含可选的官方安装器。
+
+## PawnIO 2.2.0
+
+[PawnIO 官方安装器](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0) © 2026 namazso，保留所有权利。按[官方分发条款](https://github.com/namazso/PawnIO.Modules/wiki/Using-PawnIO-Modules#licensing-considerations)原样随包提供。签名驱动使用专有许可，未经修改的完整安装器可再分发。用户明确选择时才安装。卸载 Glass Monitor 不移除共享驱动。
+
+The complete official installer is redistributed unmodified. Copyright © 2026 namazso. All rights reserved. The signed driver is proprietary and separate from the modules and Glass Monitor's MPL-2.0 source. Installation is optional.
+
+SHA-256 `1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032`
+
+## 增强组件依赖
 
 [依赖锁定清单](src/SensorHost/dependencies.json) 列出了直接和传递依赖、下载包 SHA-256、所选运行时文件与源码地址。各组件均使用未经修改的上游版本。点击包名可下载对应版本，源码列指向包元数据记录的提交或项目主页。System.Management 在 .NET Framework 下使用系统程序集。
 

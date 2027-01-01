@@ -11,6 +11,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>Glass.manifest</ApplicationManifest>
+    <ApplicationIcon>GlassMonitor.ico</ApplicationIcon>
     <OutputPath>bin\$(Configuration)\</OutputPath>
     <WarningLevel>4</WarningLevel>
     <FrameworkDir64>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</FrameworkDir64>
@@ -110,6 +111,7 @@
     <Compile Include="WidgetState.cs" />
     <Compile Include="WidgetWindow.cs" />
     <None Include="Glass.manifest" />
+    <None Include="GlassMonitor.ico" />
     <EmbeddedResource Include="$(CompanionHash)" Condition="'$(CompanionHash)' != ''">
       <LogicalName>GlassMonitor.Companion</LogicalName>
     </EmbeddedResource>

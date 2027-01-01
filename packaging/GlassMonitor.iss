@@ -15,11 +15,7 @@ AppName={#Caption}
 AppVersion={#DisplayVersion}
 AppPublisher=whitetea713
 AppPublisherURL=https://github.com/whitetea713/GlassMonitor
-#if Pos("-preview.", DisplayVersion) > 0
-AppUpdatesURL=https://github.com/whitetea713/GlassMonitor/blob/preview/docs/Preview.md
-#else
 AppUpdatesURL=https://github.com/whitetea713/GlassMonitor/releases/latest
-#endif
 VersionInfoVersion={#Version}
 DefaultDirName={localappdata}\Programs\{#Key}
 PrivilegesRequired=lowest
@@ -30,6 +26,8 @@ DisableProgramGroupPage=yes
 UsePreviousAppDir=no
 UsePreviousLanguage=no
 ShowLanguageDialog=no
+SetupIconFile=..\src\GlassMonitor\GlassMonitor.ico
+UninstallIconFile=..\src\GlassMonitor\GlassMonitor.ico
 UninstallDisplayIcon={app}\GlassMonitor.exe
 OutputBaseFilename=Install
 Compression=lzma2

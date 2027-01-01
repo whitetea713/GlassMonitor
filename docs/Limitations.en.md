@@ -1,8 +1,14 @@
-# Known limitations in v0.5.0
+# Known limitations in v0.5.4
 
-Fan diagnostics cover channels exposed during regular sampling. A laptop or compact PC may control cooling at the system level. An empty GPU fan list gives no evidence that a fan has stopped. NVML expected RPM can differ from a board tachometer reading. Diagnostics do not activate a sleeping GPU. An older, unauthorized or offline host may leave out enhanced details.
+[Hybrid graphics testing](Testing.md) enables guarded NVIDIA queries on eligible laptops on AC with sustained external GPU work. Windows power information can lag. Sleep timing still needs real laptop testing. Laptop GPU voltage stays disabled.
 
-Preview and stable share one installation. Quit manually if setup cannot confirm the widget's account, session and installed path. The app respects Windows policy. A recent event or last task result alone cannot establish the current cause. Missing evidence does not rule out a block.
+Paired bars and processor group layouts have passed simulated replay. Testing on physical SMT and multi-group systems is still needed. Uncertain mappings keep separate bars.
+
+History contains at most 60 real samples from the last 60 seconds. Package thermal flags require a supported Intel CPU and a successful read. Sampling may miss transients and sticky status may predate the window. High temperature, zero headroom or a lower clock alone cannot prove thermal throttling. Without a valid supply reading the CPU field can show the highest current Intel per-core voltage code. This reference is marked IntelCodeMax_V and Vsrc=13 in diagnostics. Values from different sources may not be comparable.
+
+Lenovo and ASUS firmware support needs real hardware tests. A fan first seen at zero may remain hidden until it spins. Numbered fans do not imply physical positions. When desktop sources may overlap, preferring the named group can also hide an independent numbered channel. Its reading remains in diagnostics. A laptop or compact PC may control cooling at the system level. An empty GPU fan list gives no evidence that a fan has stopped. NVML expected RPM can differ from a board tachometer reading. Diagnostics do not activate a sleeping GPU. An older, unauthorized or offline host may leave out enhanced details.
+
+Test and public builds share one installation. Quit manually if setup cannot confirm the widget's account, session and installed path. The app respects Windows policy. A recent event or last task result alone cannot establish the current cause. Missing evidence does not rule out a block.
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 
@@ -18,7 +24,7 @@ AMD hardware, other motherboards, multiple discrete GPUs, laptop battery life, s
 
 ## Installation
 
-- **Unsigned binaries.** There is no automatic updater. Check the [download and upgrade instructions](Getting-started.en.md). Installing or removing Enhanced Sensors requires elevation by the same signed-in account. Setup does not install the PawnIO driver.
+- **Unsigned binaries.** There is no automatic updater. Check the [download and upgrade instructions](Getting-started.en.md). Installing or removing Enhanced Sensors requires elevation by the same signed-in account. Setup offers the included official PawnIO installer only when the driver is missing and the user opts in.
 - Copies under the same account share the installed host. Turn off Launch at Login before moving the portable folder because the startup entry stores its full path.
 - If the host stays offline for 20 seconds, check the menu status and export diagnostics. Verify installation and task availability. Do not change the elevated task's action.
 

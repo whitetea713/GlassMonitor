@@ -6,10 +6,19 @@ namespace GlassMonitor
     // Native message-box buttons follow Windows, even after a manual language change.
     internal static class LocalizedDialog
     {
+        // Use the native icon of the client or EnhancedSetup hosting this dialog.
+        internal static Icon AppIcon()
+        {
+            try { return Icon.ExtractAssociatedIcon(typeof(LocalizedDialog).Assembly.Location); }
+            catch (System.Exception) { return null; } // A portable network path may not support extraction.
+        }
+
         public static bool Show(string text, string title = "Glass Monitor", bool confirm = false, bool showInTaskbar = false)
         {
+            using (var icon = AppIcon())
             using (var form = new Form())
             {
+                form.Icon = icon;
                 form.Text = title;
                 form.Font = SystemFonts.MessageBoxFont;
                 form.FormBorderStyle = FormBorderStyle.FixedDialog;

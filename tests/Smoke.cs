@@ -244,9 +244,12 @@ class Smoke
         string widget = (string)type.GetMethod("WidgetSnapshot", Members).Invoke(window, null);
         var build = type.GetMethod("BuildReport", BindingFlags.Static | BindingFlags.NonPublic);
         string basic = (string)build.Invoke(null, new object[]{widget, false, false});
-        Check(basic.Contains("0.5.0 (0.5.0.0)") && !basic.Contains("CodeIntegrity") &&
+        Check(basic.Contains("0.5.4 (0.5.4.0)") && !basic.Contains("CodeIntegrity") &&
               !basic.Contains("LastTaskResult="), "Basic diagnostics should skip host and policy probes");
+        Check(basic.Contains("CPU threads=" + Field(window, "logicalCount") + " "), "CPU logical processor count");
         Check(basic.Contains("[Fan display]") && !basic.Contains("[Fan diagnostics v2]"), "No host capture in basic mode");
+        Check(basic.Contains("[Widget history 60s]") && basic.Contains("HostUTC CPU_C CPU_W") &&
+            !basic.Contains("[SensorHost history 60s]"), "local history without enhanced capture");
         Check(basic.Contains("Enhanced Sensors off") && !basic.Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) &&
               !basic.Contains("S-1-5-") && !basic.Contains("_luid_") && !basic.Contains("PCI\\"), "Basic report privacy");
         Console.WriteLine("PASS menu input on {0} items + Shift diagnostics and basic export", count);
@@ -298,13 +301,13 @@ class Smoke
                 double gpu = ((System.Collections.Generic.IList<double>)Field(display, "Graphics"))[59];
                 double ram = metric("Ram"), vram = metric("VramMax");
                 double ghz = metric("GpuGHz"), heat = metric("GpuTemperature"), watts = metric("GpuPower");
-                var bars = (Array)Field(window, "bars");
+                int logicalCount = (int)Field(window, "logicalCount");
                 int valid = 0;
                 var processor = model.GetMethod("ProcessorLoad");
-                for (int i = 0; i < bars.Length; i++)
+                for (int i = 0; i < logicalCount; i++)
                     if ((double)processor.Invoke(display, new object[] { i }) >= 0) valid++;
                 Console.WriteLine("CPU={0:F1}% GHz={1:F2}  LP={2}/{3}  RAM={4:F1} GiB  GPU={5:F1}%  GPU memory limit={6:F2} GiB",
-                                  cpu, metric("CpuGHz"), valid, bars.Length, ram, gpu, vram);
+                                  cpu, metric("CpuGHz"), valid, logicalCount, ram, gpu, vram);
                 Console.WriteLine("GPU clock={0} GHz temperature={1} power={2} fans={3}",
                     ghz, heat, watts,
                     ((System.Collections.IList)Field(display, "Fans")).Count);

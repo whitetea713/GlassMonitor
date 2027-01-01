@@ -1,35 +1,29 @@
-# Glass Monitor 0.5.0 · Windows x64
+# Glass Monitor 0.5.4 · Windows x64
 
-[使用说明](https://github.com/whitetea713/GlassMonitor/blob/v0.5.0/docs/Getting-started.md) · [User guide](https://github.com/whitetea713/GlassMonitor/blob/v0.5.0/docs/Getting-started.en.md)
+## 安装与测试
 
-## 简体中文
+这是邀请测试用的未签名安装包。请核对来源和 SHA-256，保留 Windows 安全防护。双击 **GlassMonitor-Setup.exe** 安装或覆盖更新，允许关闭旧卡片。若无法自动关闭，请先从右键菜单退出。设置会保留，安装后可从开始菜单打开。
 
-安装和更新都可直接运行 GitHub 上的 GlassMonitor-Setup.exe，它与 ZIP 内 Install.exe 相同。更新会保留设置。若已安装旧版增强采集器，需要完整的风扇诊断时，请同意更新该组件并确认一次 UAC。
+请接受同步更新增强采集器并确认管理员授权。完整的风扇、电压和热限制诊断需要 0.5.4 采集器。第一次开启时右键卡片选择「增强采集」。如缺少 PawnIO，可选择同时安装官方签名驱动或仅安装采集器。已有采集器但缺少驱动时，关闭再开启增强采集即可重新选择。驱动安装不需要另行下载。仅能用当前管理员账户批准授权。传感器可用性取决于硬件和系统策略。
 
-解压到仅自己可写的文件夹。两个入口任选一个。文件未签名，请核对官方 SHA256SUMS.txt。
+台式机具名风扇与编号通道可能重复时，卡片优先显示完整的具名组，诊断报告保留编号读数和隐藏原因。风扇位置或用途须有明确依据，其余按通道编号。0 表示该通道报告停转，— 表示暂时缺失。整机风扇独立于显卡选择。CPU 电压优先使用明确的供电读数。Intel 设备缺少实测电压时，卡片同一位置会显示本轮有效逐核电压码的最高值。这个参考值不能当作实测 Vcore。报告以 IntelCodeMax_V 和 Vsrc=13 标注来源。
 
-- **GlassMonitor.exe** 直接使用便携模式，设置与程序保存在一起。保留 portable.flag。退出并关闭登录启动后，可自行删除便携目录。
-- **Install.exe** 为当前账户安装，在开始菜单中打开。再次运行新版安装器可更新。设置保存在 %LocalAppData%\GlassMonitor。卸载请先退出卡片，打开 Windows 设置 → 应用 → 已安装的应用 → Glass Monitor → 卸载。
+华硕和联想的整机风扇只在符合条件时尝试读取。登录后如果服务尚未就绪，程序会在后台有限重试。首次返回 0 的未知通道可能暂时留空。按住 Shift 右键点击卡片，选择「导出诊断报告…」。报告保存在本机，分享前请检查内容。建议正常使用至少 60 秒，在温度波动时导出。查看 Now（当次封装热限制）和 Margin_C（温度余量）。Sticky 可能早于本次测试，问号表示未知。请勿仅凭高温或频率变化判断热降频。无需启动第三方监控工具。
 
-右键卡片可切换「始终置顶」。默认关闭，立即生效，重启后保留。独占全屏应用可能覆盖卡片。
+ZIP 用户可直接运行 GlassMonitor.exe 并保留 portable.flag 以使用便携模式。Install.exe 与独立安装包相同。便携模式退出并关闭登录启动后可删目录。安装版请先退出，再到 Windows 设置 → 应用 → 已安装的应用 → Glass Monitor 卸载，可保留设置。回退时先卸载再安装旧版。卸载 Glass Monitor 会保留共享 PawnIO 驱动。
 
-右键卡片开启“增强采集”。需要安装时会引导切换到安装版，并单独征求本账户管理员授权，创建按需运行的采集任务。缺少 PawnIO 时部分读数可能缺失。不会自动安装、启动或卸载驱动。关闭开关可停用采集。卸载安装版会询问是否移除共享采集器，并允许保留设置。便携副本需单独删除。
+## Install and test
 
-按住 **Shift** 右键点击卡片，松开后左键选择「导出诊断报告…」，选择一个本地 `.txt` 文件。报告不会自动上传，请先检查内容，再决定是否分享。完整报告含 `[Fan diagnostics v2]`。即使增强采集离线也可以导出。
+This unsigned build is for invited testers. Verify its source and SHA-256 and keep Windows protections enabled. Run **GlassMonitor-Setup.exe** to install or update in place. Allow setup to close the widget, or quit from its menu first if prompted. Settings are retained. Use the Start menu to reopen it.
 
-## English
+Accept the Enhanced Sensors update and approve elevation. Full fan, voltage and thermal diagnostics require SensorHost 0.5.4. To enable Enhanced Sensors for the first time, right-click the widget. If PawnIO is missing, you can install the included official signed driver together with the host, or install only the host. To add the driver later, turn Enhanced Sensors off and on again. Elevation requires the current administrator account. Hardware and Windows policy determine which readings are available.
 
-Run GlassMonitor-Setup.exe from GitHub to install or update and keep your settings. It is identical to Install.exe in this ZIP. If you already use an older sensor host, accept the optional host update and approve UAC once for full fan diagnostics.
+When desktop fan sources may overlap, the widget prefers a complete set of named headers. Diagnostics retain the numbered readings and explain their omission. Fan labels use confirmed position, function or a stable number. Zero means a reported stop. A dash means temporarily missing data. Chassis fans work independently of GPU selection. The CPU voltage field prefers measured rails. On Intel systems without a valid rail, the same field may show the highest fresh per-core voltage code. Treat it as a reference only. The report identifies it as IntelCodeMax_V and Vsrc=13.
 
-Extract everything into a private writable folder. The release is unsigned. Compare the download with the official SHA256SUMS.txt.
+Eligible ASUS and Lenovo machines can report system fans. A late service at login triggers limited retries in the background. An unconfirmed zero can initially leave a channel blank. Shift+right-click the widget and select Export diagnostics. Let the widget run for 60 seconds and export during normal use when temperatures fluctuate. Now records the sampled package thermal signal. Margin_C shows remaining thermal headroom. Sticky may predate the window. A question mark means unknown. No third-party monitor is needed. Review them locally before sharing.
 
-- **GlassMonitor.exe** runs portably. Keep portable.flag. Disable Launch at Login, quit and delete the folder to remove this copy.
-- **Install.exe** adds Glass Monitor to Start for your account. Run the new installer to update. Settings live in %LocalAppData%\GlassMonitor. Quit first, then use Windows Settings → Apps → Installed apps → Glass Monitor → Uninstall.
+For portable use, extract the full ZIP, keep portable.flag and run GlassMonitor.exe. Install.exe matches the standalone installer. Disable Launch at Login and quit before removing the portable folder. For an installed copy, quit and uninstall through Windows Settings → Apps → Installed apps. You may keep settings and then reinstall an older version. Uninstalling Glass Monitor leaves the shared PawnIO driver in place.
 
-Right-click the widget to toggle Always on Top. It is off by default, applies immediately and persists across restarts. Exclusive full-screen apps may cover the widget.
+## 源码 / Source
 
-Right-click the widget and turn on Enhanced Sensors for guided setup. If needed, switch to the installed app and approve the on-demand host task with the same account. Some readings require PawnIO. The app does not install, start or remove drivers. You can keep your settings when uninstalling. Removing a shared host affects portable copies too. Extracted folders remain yours.
-
-Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. Review the file before sharing. There is no automatic upload. Look for `[Fan diagnostics v2]` in a complete report. Export works even when the host is offline.
-
-[Source · MPL-2.0](https://github.com/whitetea713/GlassMonitor/tree/v0.5.0) · [Stable](https://github.com/whitetea713/GlassMonitor/releases/latest)
+本版本对应源码随安装包提供，位于程序目录的 `licenses\GlassMonitor-0.5.4-source.zip`。The matching source archive is included there under MPL-2.0. See THIRD-PARTY-NOTICES.md for separate third-party terms.

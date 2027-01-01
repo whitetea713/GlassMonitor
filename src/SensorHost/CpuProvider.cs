@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Diagnostics;
@@ -36,18 +36,25 @@ namespace GlassMonitor
             return CpuSource.Identify(sensor.Hardware.Identifier.ToString(), sensor.Name, unit);
         }
 
-        static SensorEntry[] Read(IHardware cpu, DateTime utc, bool probe)
+        static List<SensorEntry> Read(IHardware cpu, DateTime utc, bool probe, out SensorHistory.Extra extra, out int thermal)
         {
+            extra = new SensorHistory.Extra();
+            bool intel = cpu.Identifier.ToString() == "/intelcpu/0";
             // LHM may retain Value when a register read fails. Reset only the private
             // in-memory minimum before Update so an old Value alone cannot pass.
             foreach (var sensor in cpu.Sensors)
-                if (Match(sensor) != null) sensor.ResetMin();
+                if (Match(sensor) != null || (intel && (sensor.SensorType == SensorType.Voltage ||
+                    (sensor.SensorType == SensorType.Temperature && sensor.Name == "Core Max")))) sensor.ResetMin();
             cpu.Update();
+            thermal = ThermalStatus.Read(cpu, out extra.Margin);
             var found = new Dictionary<CpuSource, ISensor>();
             foreach (var sensor in cpu.Sensors)
             {
                 var source = Match(sensor);
                 if (source != null) found[source] = found.ContainsKey(source) ? null : sensor;
+                if (intel && (sensor.SensorType == SensorType.Voltage || sensor.Name == "Core Max"))
+                    extra.Observe(sensor.Index, sensor.SensorType == SensorType.Temperature,
+                        sensor.SensorType == SensorType.Voltage, sensor.Name, sensor.Value ?? float.NaN, sensor.Min.HasValue);
             }
             if (Diagnostics.Active) try
             {
@@ -65,11 +72,20 @@ namespace GlassMonitor
                         s.SensorType != SensorType.Voltage) continue;
                     var source = Match(s);
                     Diagnostics.Raw("CPU.LHM." + s.Index, s.Name, s.Value ?? float.NaN, s.SensorType.ToString(),
+                        intel && s.SensorType == SensorType.Voltage ?
+                            (!s.Min.HasValue || !s.Value.HasValue ? "stale or missing; excluded" :
+                            s.Index <= 0 ? "PERF_STATUS unbound; excluded" :
+                            !BoardSlots.ValidCore(s.Value.Value) ? "invalid voltage code; excluded" :
+                            "PERF_STATUS per-core reference candidate; not Vcore") :
+                        source == null && s.SensorType == SensorType.Voltage ?
+                            "not confirmed core-rail telemetry; excluded from Vcore" :
                         source == null ? "not mapped; freshness unknown" :
                         found[source] == null ? "ambiguous" : !s.Value.HasValue ? "missing" :
                         !s.Min.HasValue ? "stale" : !source.Plausible(s.Value.Value) ? "out of range" : "candidate");
                 }
                 Diagnostics.Summary("CPU.LHM fans=" + fans + " (CPU device only; see board for fan headers)");
+                if (intel) Diagnostics.Summary("Intel PERF_STATUS fresh core codes=" + extra.CodeCount +
+                    " | scalar CPU Core has no fixed affinity; neither channel confirms CPU rail voltage");
             }
             catch (Exception e) { Diagnostics.Fault("cpu-diagnostic", e); }
             var entries = new List<SensorEntry>();
@@ -85,7 +101,59 @@ namespace GlassMonitor
                         sensor == null || !sensor.Value.HasValue ? "null" :
                         sensor.Value.Value.ToString("R", CultureInfo.InvariantCulture), entry.Reading.Status);
             }
-            return entries.ToArray();
+            // Keep a single voltage source. An unavailable SVI reading must not
+            // shadow valid SMU fallback in the client's ambiguity check.
+            SelectVoltage(entries);
+            return entries;
+        }
+
+        internal static void SelectVoltage(List<SensorEntry> entries)
+        {
+            int primary = 0, voltageEntries = 0;
+            bool smu = false;
+            foreach (var e in entries)
+                if (e.Metric == Metric.CpuVoltage)
+                {
+                    voltageEntries++;
+                    if (!e.Reading.Valid) continue;
+                    if (e.Instance == 12) smu = true;
+                    else primary++;
+                }
+            if (voltageEntries < 2) return;
+            if (primary == 1)
+                entries.RemoveAll(e => e.Metric == Metric.CpuVoltage && (e.Instance == 12 || !e.Reading.Valid));
+            else if (primary == 0 && smu)
+                entries.RemoveAll(e => e.Metric == Metric.CpuVoltage && e.Instance != 12);
+            else
+            {
+                if (primary > 1) Diagnostics.Summary("CPU rail sources ambiguous; use independent board fallback only");
+                entries.RemoveAll(e => e.Metric == Metric.CpuVoltage);
+            }
+        }
+
+        // Called only after merging the board frame. Extra contains this tick's
+        // Intel-only codes. No additional hardware access or cached voltage.
+        internal static void AppendIntelReference(List<SensorEntry> entries, SensorHistory.Extra extra,
+            DateTime utc, ref DateTime lastRail)
+        {
+            foreach (var e in entries)
+                if (e.Metric == Metric.CpuVoltage && e.Reading.Valid)
+                {
+                    lastRail = utc;
+                    return;
+                }
+            if (extra.CodeCount == 0 || !extra.MaxCodeV.HasValue || !BoardSlots.ValidCore(extra.MaxCodeV.Value))
+                return;
+            // Do not alternate source semantics on one or two missing board
+            // samples. A machine without a measured rail can use the first tick.
+            if (utc >= lastRail && (utc - lastRail).TotalSeconds < 3)
+            {
+                Diagnostics.Summary("Intel reference deferred during brief board dropout");
+                return;
+            }
+            if (entries.Count >= SensorProtocol.MaxEntries) return;
+            entries.Add(CpuSource.IntelCode.Sample(extra.MaxCodeV, true, utc));
+            Diagnostics.Summary("CPU voltage source=13 Intel PERF_STATUS max per-core reference, not measured Vcore");
         }
 
         static IHardware Cpu(Computer computer)
@@ -124,6 +192,8 @@ namespace GlassMonitor
                     var cpu = Cpu(computer);
                     Console.WriteLine("{0} {1}", cpu.Identifier, cpu.Name);
                     cpu.Update(); // establish the energy counter baseline
+                    var history = new SensorHistory();
+                    DateTime lastRail = DateTime.MinValue;
                     var clock = Stopwatch.StartNew();
                     long deadline = 1000;
                     for (int round = 0; ; round++)
@@ -133,7 +203,9 @@ namespace GlassMonitor
                         if (lease != null && !lease.Alive()) break;
                         if (lease != null) diagnostics.CheckRequest();
                         var now = DateTime.UtcNow;
-                        var entries = new List<SensorEntry>(Read(Cpu(computer), now, probe));
+                        SensorHistory.Extra extra;
+                        int thermal;
+                        var entries = Read(Cpu(computer), now, probe, out extra, out thermal);
                         if (extras)
                         {
                             bool desktop = GpuAccess.Current().Desktop;
@@ -141,9 +213,13 @@ namespace GlassMonitor
                             try { board.Read(desktop).Append(entries, now, probe); }
                             catch (Exception e) { Diagnostics.Fault("board", e); Trace.WriteLine(e.Message); }
                         }
+                        AppendIntelReference(entries, extra, now, ref lastRail);
                         publisher.Publish(now, entries.ToArray());
+                        history.Add(now, entries, extra, thermal);
                         if (Diagnostics.Active)
                         {
+                            try { Diagnostics.History(history.Report(now, ThermalStatus.Reason)); }
+                            catch (Exception e) { Diagnostics.Fault("diagnostic-history", e); }
                             int fanCount = 0;
                             foreach (var item in entries)
                                 if (item.Metric == Metric.FanSpeed && item.Reading.Valid) fanCount++;

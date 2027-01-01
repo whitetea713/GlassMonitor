@@ -46,7 +46,8 @@ namespace GlassMonitor
             return double.IsNaN(n) ? "—" : n.ToString(fmt, CultureInfo.InvariantCulture);
         }
 
-        const string label = "C3E3EBF4", unit = "B5DCE5F1", ink = "F6F9FD";
+        const string label = "C3E3EBF4"; // Menu text keeps its own contrast.
+        const string muted = "D9E5F0", unit = "C5D4E4", ink = "FBFDFF";
         static readonly Typeface normal = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         static readonly Typeface medium = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
         readonly System.Collections.Generic.Dictionary<Tuple<string, double, string, bool>, FormattedText> runs = new System.Collections.Generic.Dictionary<Tuple<string, double, string, bool>, FormattedText>();
@@ -119,7 +120,7 @@ namespace GlassMonitor
             // A common vertical gradient keeps the moving tail joined to the history.
             var fill = new LinearGradientBrush(C("42" + color), C("01" + color),
                 new Point(0, -19), new Point(0, 3)) { MappingMode = BrushMappingMode.Absolute };
-            var pen = new Pen(B("D8" + color), 1.4)
+            var pen = new Pen(B("D8" + color), 1.55)
             {
                 LineJoin = PenLineJoin.Round,
                 StartLineCap = PenLineCap.Round,
@@ -134,23 +135,23 @@ namespace GlassMonitor
             T(name, 16, y, 10.5, Accent(accent), true);
             Pair(data[59] < 0 ? "—" : F(data[59], "0"), "%", 15, y + 35, 23, 12, ink, 0, 1.2);
             History(data, c, y + 17);
-            if (name != "CPU" && state.Asleep)
+            if (name != "CPU" && state.Resting)
             {
-                T(UiLanguage.Sleeping, 72, y + 22, 10.5, label);
+                T(ActivityText(state.Activity), 72, y + 22, 10.5, muted);
                 return;
             }
 
             if (name != "CPU" && double.IsNaN(clock) && !(volts > 0) && double.IsNaN(heat) && double.IsNaN(watts))
             {
                 string title = state.GpuName;
-                if (TextRun(title, 10.5, label, false).Width > 164)
+                if (TextRun(title, 10.5, muted, false).Width > 164)
                 {
-                    while (title.Length > 0 && TextRun(title + "…", 10.5, label, false).Width > 164)
+                    while (title.Length > 0 && TextRun(title + "…", 10.5, muted, false).Width > 164)
                         title = title.Substring(0, title.Length - 1);
                     title += "…";
                 }
 
-                T(title, 72, y + 22, 10.5, label);
+                T(title, 72, y + 22, 10.5, muted);
                 return;
             }
 
@@ -175,7 +176,7 @@ namespace GlassMonitor
                 d.Pop();
             }
             Pair(max > 0 ? F(100 * r, "0") : "—", "%", x, y + 3.8, r >= .995 ? 9.5 : 11.5, 8, ink, .5, .2);
-            T(name, x + 29, y - 17, 10, label, true);
+            T(name, x + 29, y - 17, 10, muted, true);
             Pair(max > 0 ? F(used, "0.0") : "—", "GiB", x + 28.5, y + 13, 15, 10, ink, 0, 2.5);
         }
 
@@ -193,7 +194,7 @@ namespace GlassMonitor
                 return;
             settling++;
             int rows = (state.Fans.Count + 2) / 3;
-            int vh = !state.HasGpu ? 0 : state.Asleep ? 27 : 54;
+            int vh = !state.HasGpu ? 0 : state.Resting ? 27 : 54;
             int request = rows * 100 + vh;
             if (request != proposed)
             {
@@ -209,7 +210,10 @@ namespace GlassMonitor
             }
             else if (++memoryWait >= 12)
                 showVram = false;
-            if (settling < 6 || (layoutTicks < 4 && !(inMenu && rows != fanRows && vh == videoHeight)))
+            // The mobile filter already confirmed the wakeup. Do not add four
+            // more ticks with an empty compact row before showing game readings.
+            bool woke = videoHeight == 27 && vh == 54 && state.HasMobileLoad;
+            if (settling < 6 || (layoutTicks < 4 && !woke && !(inMenu && rows != fanRows && vh == videoHeight)))
                 return;
             if (fanRows == rows && videoHeight == vh)
             {
@@ -233,13 +237,14 @@ namespace GlassMonitor
             for (int i = 0; i < 3; i++)
             {
                 d.PushTransform(new RotateTransform(i * 120));
-                d.DrawGeometry(B(label), null, vane);
+                d.DrawGeometry(B(muted), null, vane);
                 d.Pop();
             }
 
-            d.DrawEllipse(B(label), null, new Point(0, 0), 1.4, 1.4);
+            d.DrawEllipse(B(muted), null, new Point(0, 0), 1.4, 1.4);
             d.Pop();
-            T("RPM", 32, 164, 9, unit, true);
+            var rpm = TextRun("RPM", 9, unit, true);
+            DrawRun(rpm, new Point(32, 164));
             int count = Math.Min(state.Fans.Count, fanRows * 3);
             for (int row = 0, i = 0; row < fanRows && i < count; row++)
             {
@@ -260,10 +265,12 @@ namespace GlassMonitor
 
                     if (total > 1)
                         name += duplicate;
+                    // A long position label must also clear the RPM heading.
+                    double maxWidth = i == 0 ? Math.Min(31, end - 30.5 - 32 - rpm.Width - 3) : 31;
                     double size = 9.3;
-                    while (size > 7 && TextRun(name, size, label, true).Width > 31)
+                    while (size > 7 && TextRun(name, size, muted, true).Width > maxWidth)
                         size -= .4;
-                    T(name, end - 30.5, 163.5 + 20 * row, size, label, true, 1);
+                    T(name, end - 30.5, 163.5 + 20 * row, size, muted, true, 1);
                     T(Rpm(fan.speed), end, 161.5 + 20 * row, fan.speed >= 10000 ? 10 : 11.6, ink, true, 1);
                 }
             }
@@ -281,7 +288,7 @@ namespace GlassMonitor
             base.OnRender(dc);
             d = dc;
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleX, px = 1 / scale;
-            var glass = new LinearGradientBrush(C("A0344254"), C("B00D1522"), 65);
+            var glass = new LinearGradientBrush(C("C02B3A4D"), C("BD0D1522"), 65);
             var edge = new LinearGradientBrush(C("5FFFFFFF"), C("1CFFFFFF"), 60);
             d.DrawRoundedRectangle(glass, new Pen(edge, px), new Rect(1, 1, 252, Height - 2), 21, 21);
             Channel(9, "CPU", state.Cpu, state.CpuGHz, state.CpuVoltage, state.CpuTemperature, state.CpuPower, "87D7FF");
@@ -289,13 +296,14 @@ namespace GlassMonitor
             if (videoHeight == 54)
                 Channel(76, state.Integrated ? "iGPU" : "GPU", state.Graphics,
                     state.GpuGHz, state.GpuVoltage, Math.Round(state.GpuTemperature), Math.Round(state.GpuPower), "76E8C6");
-            else if (videoHeight == 27 && state.Asleep)
+            else if (videoHeight == 27 && state.Resting)
             {
                 T(state.Integrated ? "iGPU" : "GPU", 16, 76, 10.5, Accent("76E8C6"), true);
-                T(UiLanguage.Sleeping, 238, 75, 10.5, label, false, 1);
+                string status = ActivityText(state.Activity);
+                T(status, 238, 75, 10.5, muted, false, 1);
                 string model = state.GpuName;
-                if (TextRun(model, 10.5, label, false).Width <= 166 - TextRun(UiLanguage.Sleeping, 10.5, label, false).Width - 10)
-                    T(model, 72, 75, 10.5, label);
+                if (TextRun(model, 10.5, muted, false).Width <= 166 - TextRun(status, 10.5, muted, false).Width - 10)
+                    T(model, 72, 75, 10.5, muted);
             }
             else if (videoHeight == 27 && state.HasGpu)
             {

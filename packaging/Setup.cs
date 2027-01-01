@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
@@ -9,9 +9,9 @@ using Host = GlassMonitor.HostInstallation;
 
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.5.0.0")]
-[assembly: AssemblyFileVersion("0.5.0.0")]
-[assembly: AssemblyInformationalVersion("0.5.0")]
+[assembly: AssemblyVersion("0.5.4.0")]
+[assembly: AssemblyFileVersion("0.5.4.0")]
+[assembly: AssemblyInformationalVersion("0.5.4")]
 
 namespace GlassMonitor
 {
@@ -46,6 +46,16 @@ namespace GlassMonitor
             return version > new Version(0, 0, 0, 0) && version < Assembly.GetExecutingAssembly().GetName().Version;
         }
 
+        // Only the interactive enable flow may request a driver. Existing unattended
+        // host deployment, update and removal commands retain their original behavior.
+        static string SelectedAction(string action, DialogResult choice)
+        {
+            if (action != "--install" && action != "--repair" && action != "--driver") return null;
+            if (choice == DialogResult.Yes) return action == "--driver" ? action : action + "-with-driver";
+            if (choice == DialogResult.No) return action == "--driver" ? "" : action;
+            return null;
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -64,6 +74,14 @@ namespace GlassMonitor
                     else if (args[0] == "--update") Deployment.Update();
                     else if (args[0] == "--repair") { Deployment.Remove(); Deployment.Install(); }
                     else if (args[0] == "--remove") Deployment.Remove();
+                    else if (args.Length == 3 && (args[0] == "--install-with-driver" ||
+                        args[0] == "--repair-with-driver" || args[0] == "--driver"))
+                    {
+                        if (args[0] == "--repair-with-driver") Deployment.Remove();
+                        if (args[0] != "--driver") Deployment.Install();
+                        else if (!Host.Available()) return 1;
+                        PawnSetup.TryInstall(Title);
+                    }
                     else return 2;
                     return 0;
                 }
@@ -79,7 +97,17 @@ namespace GlassMonitor
                 else UiLanguage.Load(Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini"));
                 if (update && (!OlderHost() || !Host.Available())) return 0;
                 bool present = Deployment.HasInstallation();
-                if (enable && Host.Available()) return 0;
+                bool hostReady = enable && Host.Available();
+                var state = enable ? PawnSetup.Current() : PawnSetup.State.Unknown;
+                bool offerDriver = enable && state == PawnSetup.State.Missing;
+                string limited = enable && (state == PawnSetup.State.Unknown || state == PawnSetup.State.Present)
+                    ? UiLanguage.Text("无法确认 PawnIO 正在运行。不会启动或覆盖已有驱动，部分读数可能不可用。",
+                        "PawnIO could not be confirmed running. Existing drivers will not be started or replaced. Some readings may be unavailable.") : "";
+                if (hostReady && !offerDriver)
+                {
+                    if (limited.Length != 0) LocalizedDialog.Show(limited, Title, showInTaskbar: true);
+                    return 0;
+                }
                 if (uninstall && !present) return 0;
                 bool remove = uninstall || (args.Length == 0 && present);
                 string action = update ? "--update" : remove ? "--remove" : present ? "--repair" : "--install";
@@ -89,8 +117,16 @@ namespace GlassMonitor
                     "Remove the shared sensor host and task for this account? Other portable copies will lose enhanced readings. No cancels uninstall. Drivers are kept.") :
                     action == "--repair" ? UiLanguage.Text("增强组件不完整或任务不可用。验证后移除并重新安装？需要当前账户授权，不修改驱动。",
                     "The sensor host is incomplete or unavailable. Validate, remove and reinstall it with this account? Drivers will be left alone.") : Prompt(remove);
+                if (limited.Length != 0) prompt += "\n\n" + limited;
+                if (offerDriver)
+                {
+                    action = SelectedAction(hostReady ? "--driver" : action,
+                        PawnSetup.Choose(Title, present && !hostReady, hostReady));
+                    if (action == null) return 1;
+                    if (action == "") return 0; // Skip the driver and use the existing host without UAC.
+                }
                 // Inno waits in a separate process. Let users recover a covered update prompt.
-                if (!LocalizedDialog.Show(prompt, Title, true, showInTaskbar: update)) return enable || uninstall ? 1 : 0;
+                else if (!LocalizedDialog.Show(prompt, Title, true, showInTaskbar: update)) return enable || uninstall ? 1 : 0;
                 if (update || remove)
                     for (int i = 0; i < 15 && File.Exists(Host.Image); i++)
                     {

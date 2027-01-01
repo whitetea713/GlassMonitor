@@ -1,4 +1,4 @@
-﻿param([Parameter(Mandatory=$true)][string]$Release)
+param([Parameter(Mandatory=$true)][string]$Release)
 $ErrorActionPreference = 'Stop'
 $release = (Resolve-Path $Release).Path
 $stage = Split-Path $release
@@ -6,12 +6,14 @@ $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
 $folder = Join-Path $PSScriptRoot ('bin\' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $folder | Out-Null
 $lines = @(Get-Content "$release\SHA256SUMS.txt")
-$version = '0.5.0'
-$numeric = '0.5.0.0'
+$version = '0.5.4'
+$numeric = '0.5.4.0'
+$hostVersion = '0.5.4'
+$hostNumeric = '0.5.4.0'
 $standalone = Join-Path $release 'GlassMonitor-Setup.exe'
 if ($lines.Count -ne 2 -or @(Get-ChildItem $release -File).Count -ne 3) { throw 'Expected ZIP, installer and checksums' }
 if ($lines -notcontains ((Get-FileHash $standalone).Hash + '  GlassMonitor-Setup.exe')) { throw 'Bad installer checksum' }
-if ($numeric -ne "$version.0" -or [version]$numeric -le [version]'0.4.5.102') { throw 'Bad stable version or upgrade order' }
+if ([version]$numeric -le [version]'0.5.3.0') { throw 'Bad upgrade order' }
 function Assert-ReleaseVersion([string]$path, [string]$product, [string]$fileVersion) {
     $info = (Get-Item -LiteralPath $path).VersionInfo
     if ($info.ProductVersion -ne $product -or $info.FileVersion -ne $fileVersion -or
@@ -32,7 +34,31 @@ $edition = 'Unified'
     foreach ($notice in 'LICENSE','PRIVACY.md') {
         if ((Get-FileHash "$app\$notice").Hash -ne (Get-FileHash "$PSScriptRoot\..\$notice").Hash) { throw "Bad $notice" }
     }
-    if (!(Select-String -SimpleMatch "/tree/v$version" -Quiet -Path "$app\README.md")) { throw 'Missing source link' }
+    if (!(Select-String -SimpleMatch "GlassMonitor-$version-source.zip" -Quiet -LiteralPath "$app\README.md")) { throw 'Missing source notice' }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $matching = [IO.Compression.ZipFile]::OpenRead("$app\licenses\GlassMonitor-$version-source.zip")
+    try {
+        $files = $matching.Entries | Where-Object Name
+        if ($files.Name -contains 'AsusSensors.cs' -or
+            (Get-ChildItem "$PSScriptRoot\..\src\SensorHost\*.cs" | Select-String 'ASUSHW|sensor_update_buffer|AsusSensors|AsusWmi')) {
+            throw 'Removed firmware path in host or source package'
+        }
+        foreach ($item in $files) {
+            $relative = $item.FullName.Replace('/','\')
+            if ($relative -match '(^|\\)(?:bin|obj|\.git|\.\.|artifacts)\\|\.exe$|\.dll$|\.ini|\.log$|:' -or
+                [IO.Path]::IsPathRooted($relative)) { throw 'Unexpected source file' }
+            $stream = $item.Open()
+            try {
+                if ((Get-FileHash -InputStream $stream).Hash -ne (Get-FileHash -LiteralPath "$PSScriptRoot\..\$relative").Hash) {
+                    throw "Source mismatch $relative"
+                }
+            } finally { $stream.Dispose() }
+        }
+        foreach ($file in Get-ChildItem "$PSScriptRoot\..\src\*\*.cs","$PSScriptRoot\..\packaging\*.cs") {
+            if ($files.Name -notcontains $file.Name) { throw "Missing source $file" }
+        }
+        Write-Output "PASS $($files.Count) source and license files match"
+    } finally { $matching.Dispose() }
     if (!(Test-Path "$app\portable.flag") -or !(Test-Path "$app\GlassMonitor.exe")) { throw 'Missing portable app' }
     if (Get-ChildItem -Path $app -Recurse -File | Where-Object {
         $_.FullName -ne "$app\licenses\PawnIO.Modules\include\pawnio.inc" -and
@@ -53,8 +79,8 @@ $edition = 'Unified'
     Write-Output 'PASS both exact setup digests'
     $app = "$stage\Installed"
     if (Test-Path "$app\portable.flag") { throw 'Installed profile should not be portable' }
-        Assert-ReleaseVersion "$app\EnhancedSetup.exe" $version $numeric
-        Assert-ReleaseVersion "$stage\host\SensorHost.exe" $version $numeric
+        Assert-ReleaseVersion "$app\EnhancedSetup.exe" $hostVersion $hostNumeric
+        Assert-ReleaseVersion "$stage\host\SensorHost.exe" $hostVersion $hostNumeric
         foreach ($notice in 'THIRD-PARTY-NOTICES.md','licenses\HidSharp-LICENSE.txt','licenses\System.Security.AccessControl-LICENSE.TXT','licenses\dependencies.json') {
             if (!(Test-Path -LiteralPath "$app\$notice")) { throw "Missing $notice" }
         }
@@ -73,7 +99,12 @@ $edition = 'Unified'
         }
         $files = @('SensorHost.exe') + @((Get-Content "$app\licenses\dependencies.json" -Raw | ConvertFrom-Json) |
             Where-Object asset | ForEach-Object { [IO.Path]::GetFileName($_.asset) })
-        if ($setup.GetManifestResourceNames().Length -ne $files.Count) { throw 'Unexpected embedded payload' }
+        if ($setup.GetManifestResourceNames().Length -ne ($files.Count + 1)) { throw 'Unexpected embedded payload' }
+        $driver = $setup.GetManifestResourceStream('GlassMonitor.PawnIO')
+        try {
+            if ((Get-FileHash -InputStream $driver -Algorithm SHA256).Hash -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032') { throw 'Unexpected PawnIO installer' }
+        } finally { $driver.Dispose() }
+        Write-Output 'PASS intact optional PawnIO 2.2.0, separate from managed host payload'
         foreach ($file in $files) {
             $stream = $setup.GetManifestResourceStream("payload.$file")
             try {

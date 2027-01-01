@@ -32,20 +32,25 @@ namespace GlassMonitor
 
         // Names from WMI and vendor tools can include arbitrary user-entered text.
         static readonly Regex Label = new Regex(
-            @"\A(?:CPU Package|Package|Core \((?:Tctl/Tdie|Tdie|SVI2 TFN)\)|CPU (?:P-|E-)?Core(?: #?\d{1,2})?(?: VID)?|Core #?\d{1,2}(?: VID)?|CPU Cores|Core Max|CPU Core Voltage|CPU VCore|VCore|Core VID|VID|VRM Input Voltage|GPU|GPU Core(?: Voltage)?|(?:CPU|SYS|System|Case|CHA|Chassis|AIO|W|GPU)?[ _-]?(?:Fan|OPT|Pump)\+?(?: Speed)?(?:[ _-]?#?\d{1,2})?(?: \(RPM\))?|Voltage #\d{1,2})(?: \(mV\))?\z",
+            @"\A(?:CPU Package|Package|Core \((?:Tctl/Tdie|Tdie|SVI[23] TFN)\)|CPU (?:P-|E-)?Core(?: #?\d{1,2})?(?: VID)?|Core #?\d{1,2}(?: VID)?|CPU Cores|Core Max|CPU VDDCR_VDD Voltage \(SVI3 TFN\)|CPU Core Voltage|(?:CPU )?VCore(?: Voltage)?|CPU Voltage \(VCore\)|Core VID|VID|VRM Input Voltage|GPU|GPU Core(?: Voltage)?|(?:(?:Left|Right|Mid|Middle|Centre|Center) )?(?:CPU|SYS|System|Case|CHA|Chassis|AIO|W|GPU|PSU|SSD|AUX|MEM|MEMORY|RAM|DIMM)?[ _-]?(?:Fan|OPT|Pump)\+?(?: Speed)?(?:[ _-]?#?\d{1,2})?(?: \(RPM\)| RPM)?|Voltage #\d{1,2})(?: \((?:Left|Right|Center|Mid|mV|V)\))?\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         public static string SafeName(string value)
         {
-            return value != null && value.Length <= 64 && Label.IsMatch(value) ? value : "[unlisted]";
+            return value != null && value.Length <= 64 && (Label.IsMatch(value) || Rail.IsMatch(value)) ? value : "[unlisted]";
         }
+        static readonly Regex Rail = new Regex(
+            @"\A(?:VDDCR(?: SoC)?|VDD Misc|(?:CPU[ _-]?)?(?:VCCCORE|Vcore)[ _-]?Sense|Vcore \(Sense\)|VR VOUT(?: \((?:CPU )?Vcore\))?|CPU Vcore VR VOUT|Vcore \(VR VOUT\)|Actual VRM Core Input Voltage|(?:P|E)-Core #?\d{1,3})(?: \((?:mV|V)\))?\z",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         [ThreadStatic] static StringBuilder capture;
         [ThreadStatic] static StringBuilder summary;
+        [ThreadStatic] static string history;
         [ThreadStatic] static bool captureFull, summaryFull;
         public static bool Active { get { return capture != null; } }
         public static void Begin()
         {
             captureFull = summaryFull = false;
+            history = null;
             capture = new StringBuilder();
             summary = new StringBuilder().AppendLine("[Fan diagnostics v2]");
         }
@@ -64,7 +69,11 @@ namespace GlassMonitor
             target.AppendLine(text);
         }
         public static void Summary(string text) { Line(summary, text, 4000); }
-        public static void Note(string text) { Line(capture, text, 24000); }
+        public static void Note(string text) { Line(capture, text, 19000); }
+        public static void History(string text)
+        {
+            if (Active && text != null && text.Length <= 7000) history = text;
+        }
 
         public static void Raw(string origin, string name, double value, string unit, string reason)
         {
@@ -87,7 +96,8 @@ namespace GlassMonitor
 
         public static string Finish()
         {
-            var result = summary.Append(capture.ToString());
+            var result = summary.Append(history).Append(capture.ToString());
+            history = null;
             capture = summary = null;
             result.AppendLine("[Host events UTC]").Append(Events());
             // 32 KiB mapping minus the v1 header. The channel uses ASCII.

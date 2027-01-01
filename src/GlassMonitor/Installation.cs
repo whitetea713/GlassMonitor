@@ -10,7 +10,6 @@ namespace GlassMonitor
     internal partial class Glass
     {
         internal const string Releases = "https://github.com/whitetea713/GlassMonitor/releases/latest";
-        const string DriverSite = "https://pawnio.eu/";
         internal static readonly string InstalledApp = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "Programs", "GlassMonitor", "GlassMonitor.exe");
@@ -54,10 +53,13 @@ namespace GlassMonitor
             string reason = state == DriverState.Missing ? UiLanguage.Text("未检测到 PawnIO 驱动。", "PawnIO was not detected.") :
                 state == DriverState.Stopped ? UiLanguage.Text("检测到 PawnIO，但驱动当前未运行。", "PawnIO is installed but not running.") :
                 UiLanguage.Text("无法确认 PawnIO 驱动状态。", "Could not determine PawnIO status.");
-            if (LocalizedDialog.Show(reason + UiLanguage.Text(
-                "\n部分温度、功耗或风扇读数可能缺失。仍可继续使用。程序不会安装或启动驱动。\n\n打开 PawnIO 官网了解可选的签名驱动？选择“否”继续。",
-                "\nSome temperatures, power or fan readings may be missing. You can continue. Glass Monitor will not install or start a driver.\n\nOpen the PawnIO website for information about the optional signed driver? Choose No to continue."),
-                UiLanguage.Sensors, true)) Visit(DriverSite);
+            LocalizedDialog.Show(reason + UiLanguage.Text(
+                "\n部分温度、功耗或风扇读数可能缺失。仍可继续使用，现有驱动保持不变。",
+                "\nSome temperature, power or fan readings may be unavailable. You can continue using the widget. Existing drivers will be left alone.") +
+                (state == DriverState.Missing ? UiLanguage.Text(
+                    "\n要添加可选驱动，请在安装版中开启增强采集。",
+                    "\nTurn on Enhanced Sensors in the installed app to add the optional driver.") : ""),
+                UiLanguage.Sensors);
         }
 
         void GuideSensors()
@@ -68,7 +70,13 @@ namespace GlassMonitor
                 BeginSetup();
                 return;
             }
-            DriverNotice(Driver());
+            var state = Driver();
+            if (state == DriverState.Missing && Installed)
+            {
+                BeginSetup();
+                return;
+            }
+            DriverNotice(state);
             SetEnhanced(true);
         }
 
@@ -135,7 +143,8 @@ namespace GlassMonitor
                             }
                             if (exitCode == 0 && !portable && HostInstallation.Available())
                             {
-                                DriverNotice(Driver());
+                                // A deliberate skip, reboot or failed install has already
+                                // been handled by setup. Never prompt a second time.
                                 SetEnhanced(true);
                             }
                             if (controls != null) UpdateMode();

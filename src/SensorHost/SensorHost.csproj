@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <PropertyGroup>
     <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
@@ -45,6 +45,10 @@
     <Reference Include="System.Management" />
     <Compile Include="BoardReadings.cs" />
     <Compile Include="BoardProvider.cs" />
+    <Compile Include="FirmwareFans.cs" />
+    <Compile Include="AsusFanStatus.cs" />
+    <Compile Include="ThermalStatus.cs" />
+    <Compile Include="SensorHistory.cs" />
     <Compile Include="GpuVoltage.cs" />
     <Compile Include="..\Shared\Diagnostics.cs"><Link>Shared\Diagnostics.cs</Link></Compile>
     <Compile Include="..\Shared\BoardSlots.cs"><Link>Shared\BoardSlots.cs</Link></Compile>

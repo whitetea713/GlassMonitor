@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -22,10 +22,22 @@ class CpuTest
         var amd = CpuSource.Identify("/amdcpu/0", "Core (Tctl/Tdie)", Unit.Celsius);
         var die = CpuSource.Identify("/amdcpu/0", "Core (Tdie)", Unit.Celsius);
         var v = CpuSource.Identify("/amdcpu/0", "Core (SVI2 TFN)", Unit.Volts);
+        var smu = CpuSource.Identify("/amdcpu/0", "VDDCR", Unit.Volts);
+        Check(smu.Id == 12 && CpuSource.Identify("/amdcpu/0", "VDDCR SoC", Unit.Volts) == null &&
+            CpuSource.Identify("/intelcpu/0", "VDDCR", Unit.Volts) == null &&
+            CpuSource.Identify("/amdcpu/0", "VDD Misc", Unit.Volts) == null, "AMD SMU VDDCR only");
+        var railFrame = SensorProtocol.Decode(SensorProtocol.Encode(now, false, smu.Sample(1.13, true, now)), false, now);
+        Check(Math.Abs(CpuSource.Resolve(railFrame, Metric.CpuVoltage,
+            new Reading(double.NaN, Unit.Volts, Source.Windows, now), now).Value - 1.13) < .0001,
+            "AMD SMU source live roundtrip");
         Check(temp.Id == 1 && power.Id == 2 && amd.Id == 3 && die.Id == 4 &&
             CpuSource.Identify("/amdcpu/0", "Package", Unit.Watts).Id == 5 && v.Id == 6, "source IDs");
+        Check(CpuSource.Identify("/amdcpu/0", "CPU VDDCR_VDD Voltage (SVI3 TFN)", Unit.Volts).Id == 11 &&
+              CpuSource.Identify("/amdcpu/0", "Core (SVI3 TFN)", Unit.Volts).Id == 10 &&
+              CpuSource.Identify("/amdcpu/0", "SoC (SVI3 TFN)", Unit.Volts) == null, "explicit SVI3 core rail only");
         Check(CpuSource.Identify("/intelcpu/0", "CPU Core", Unit.Volts) == null &&
-              CpuSource.Identify("/amdcpu/0", "Core #1 VID", Unit.Volts) == null, "no VID substitution");
+              CpuSource.Identify("/amdcpu/0", "Core #1 VID", Unit.Volts) == null &&
+              CpuSource.Identify("/intelcpu/0", CpuSource.IntelCode.Name, Unit.Volts) == null, "no raw sensor mapped to aggregate");
         Check(CpuSource.Identify("/amdcpu/0", "Core (Tctl)", Unit.Celsius) == null &&
               CpuSource.Identify("/intelcpu/0", "Core Max", Unit.Celsius) == null, "no control or peak substitute");
         Check(CpuSource.Identify("/amdcpu/0", "CPU Package", Unit.Celsius) == null &&
@@ -37,6 +49,21 @@ class CpuTest
         var fallback = new Reading(35, Unit.Celsius, Source.Windows, now);
         var intel = temp.Sample(57, true, now);
         var amdTemp = amd.Sample(48, true, now);
+        var reference = CpuSource.IntelCode.Sample(1.229, true, now);
+        var referenceFrame = SensorProtocol.Decode(SensorProtocol.Encode(now, false, intel, reference), false, now);
+        var noVolts = new Reading(double.NaN, Unit.Volts, Source.Windows, now);
+        bool isCode;
+        Check(reference.Instance == 13 && CpuSource.Resolve(referenceFrame, Metric.CpuVoltage, noVolts, now, out isCode).Value == 1.229 &&
+            isCode && CpuSource.Resolve(referenceFrame, Metric.CpuTemperature, fallback, now).Value == 57,
+            "Intel reference and package readings share v1 frame");
+        Check(!CpuSource.Resolve(referenceFrame, Metric.CpuVoltage, noVolts, now.AddSeconds(6), out isCode).Valid &&
+            !isCode, "expired Intel code");
+        var mixed = new SensorSnapshot(LinkState.Ready, new[] { amdTemp, reference });
+        Check(!CpuSource.Resolve(mixed, Metric.CpuVoltage, noVolts, now, out isCode).Valid && !isCode,
+            "Intel reference cannot replace AMD supply");
+        Check(!CpuSource.IntelCode.Sample(0, true, now).Reading.Valid &&
+            !CpuSource.IntelCode.Sample(double.NaN, true, now).Reading.Valid &&
+            !CpuSource.IntelCode.Sample(1.25, false, now).Reading.Valid, "invalid and stale reference rejected");
         var frame = SensorProtocol.Decode(SensorProtocol.Encode(now, false, intel, power.Sample(60, true, now)), false, now);
         Check(CpuSource.Resolve(frame, Metric.CpuTemperature, fallback, now).Value == 57 &&
             CpuSource.Resolve(frame, Metric.CpuPower, new Reading(double.NaN, Unit.Watts, Source.Windows, now), now).Value == 60, "Intel live format in memory");

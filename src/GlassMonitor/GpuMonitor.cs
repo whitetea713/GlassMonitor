@@ -29,7 +29,21 @@ namespace GlassMonitor
                 retry = DateTime.UtcNow.AddMinutes(1);
                 return IntPtr.Zero;
             }
-            public bool Economy;
+            static readonly string ownProcess = OwnPrefix();
+            static string OwnPrefix()
+            {
+                using (var process = System.Diagnostics.Process.GetCurrentProcess())
+                    return "pid_" + process.Id + "_";
+            }
+            internal static bool ExternalEngine(string instance, int luid, string counter, string self)
+            {
+                return luid > 4 && instance.StartsWith("pid_", StringComparison.OrdinalIgnoreCase) &&
+                    !instance.StartsWith(self, StringComparison.OrdinalIgnoreCase) &&
+                    string.Compare(instance, luid, counter, 0, counter.Length, StringComparison.OrdinalIgnoreCase) == 0 &&
+                    string.Compare(instance, luid + counter.Length, "_eng_", 0, 5, StringComparison.OrdinalIgnoreCase) == 0;
+            }
+
+            public bool Mobile, Economy;
             public bool RefreshPending { get { return Volatile.Read(ref reset) != 0; } }
             public void Reset()
             {
@@ -161,6 +175,13 @@ namespace GlassMonitor
                         }
                         return;
                     }
+                    // Reuse this PDH batch. The widget's own WPF rendering must never
+                    // qualify a sleeping laptop GPU for a vendor call.
+                    if (Mobile && n >= 2)
+                        foreach (var f in frames)
+                            if (f.power == 1 && f.card.Vendor == 1 && !f.ExternalWork &&
+                                ExternalEngine(name, i, f.card.Counter, ownProcess))
+                                f.ExternalWork = true;
                     int end = name.IndexOf("_engtype_", StringComparison.OrdinalIgnoreCase);
                     string key = end > i ? name.Substring(i, end - i) : name.Substring(i);
                     double sum;
@@ -229,6 +250,7 @@ namespace GlassMonitor
             // Capture the UI selection. A late result stays on its own adapter frame.
             string selected = current == null ? chosen : current.card.Id;
             var previous = current;
+            var priorDevices = devices;
             var requested = chosen;
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -238,15 +260,24 @@ namespace GlassMonitor
                 {
                     supply = GpuAccess.Current();
                     passive.Economy = supply.Economy;
+                    passive.Mobile = supply.Mobile;
+                    bool refresh = passive.RefreshPending;
                     next = passive.Collect(DateTime.UtcNow);
                     var target = Array.Find(next, x => x.card.Id == selected);
                     int nvidiaCount = 0;
                     foreach (var device in next)
                         if (device.card.Vendor == 1) nvidiaCount++;
-                    // Two consecutive, matching D0 observations before any vendor access.
-                    string skip = !supply.Desktop ? "desktop policy not met" :
-                        passive.RefreshPending ? "adapter refresh" :
-                        !GpuSelection.Confirmed(previous, target) ? "awaiting two active observations" : null;
+                    if (supply.Mobile)
+                        foreach (var frame in next)
+                        {
+                            GpuFrame prior = null;
+                            if (!refresh)
+                                foreach (var old in priorDevices)
+                                    if (GpuSelection.Same(old, frame)) { prior = old; break; }
+                            frame.Observe(prior, supply, nvidiaCount);
+                        }
+                    string skip = refresh || passive.RefreshPending ? "adapter refresh" :
+                        GpuSelection.NvmlBlock(previous, target, supply, nvidiaCount, DateTime.UtcNow);
                     if (skip != null)
                     {
                         if (target != null) target.NvmlSkip = skip;
@@ -254,8 +285,14 @@ namespace GlassMonitor
                     }
                     else
                     {
-                        target.details = nvml.Read(target.card, target.power, nvidiaCount, out target.NvmlSkip);
-                        if (enhanced != null && target.card.Known && !target.card.Integrated &&
+                        Func<bool> mobileGuard = null;
+                        if (supply.Mobile)
+                            mobileGuard = delegate {
+                                return Volatile.Read(ref gpuState) == 1 && !passive.RefreshPending &&
+                                    Volatile.Read(ref chosen) == requested && target.FreshWork(DateTime.UtcNow);
+                            };
+                        target.details = nvml.Read(target.card, target.power, nvidiaCount, out target.NvmlSkip, mobileGuard);
+                        if (supply.Desktop && enhanced != null && target.card.Known && !target.card.Integrated &&
                             (target.card.Vendor == 1 || target.card.Vendor == 2))
                             target.VoltageKey = target.card.PciKey();
                     }
@@ -297,9 +334,10 @@ namespace GlassMonitor
             var best = selection.Select(devices, current, chosen, profile, manual);
             current = best;
             if (enhanced != null) enhanced.SelectGpu(current == null ? -1 : current.VoltageKey);
+            var wasActivity = state.Activity;
             bool wasAsleep = state.Asleep;
             bool changed = state.SelectGpu(current, DateTime.UtcNow);
-            if (changed || wasAsleep != state.Asleep)
+            if (changed || wasAsleep != state.Asleep || wasActivity != state.Activity)
             {
                 double now = MotionTime;
                 gpuTrace.Update(state.Graphics, state.Samples, now, false, false);

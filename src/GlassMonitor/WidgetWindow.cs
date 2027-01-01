@@ -19,6 +19,7 @@ namespace GlassMonitor
         static extern int SetWindowLong(IntPtr w, int n, int v);
         IntPtr hw;
         readonly WidgetState state = new WidgetState();
+        const double RestOpacity = .65;
         bool locked;
         public Glass()
         {
@@ -31,7 +32,7 @@ namespace GlassMonitor
             ShowActivated = false;
             Width = 254;
             Height = 180;
-            Opacity = .61;
+            Opacity = RestOpacity;
             Home();
             UiLanguage.Load(pref);
             bool multipleGroups;
@@ -305,16 +306,16 @@ namespace GlassMonitor
                 EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
             };
             BeginAnimation(TintProperty, new System.Windows.Media.Animation.DoubleAnimation(hover ? 1 : 0, duration) { EasingFunction = curve });
-            BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(hover ? 1 : .61, duration) { EasingFunction = curve });
+            BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(hover ? 1 : RestOpacity, duration) { EasingFunction = curve });
         }
 
-        string Accent(string vivid)
+        string Accent(string vivid, string mono = "F3F7FC")
         {
             if (Tint == 0)
-                return "DFE8F0";
+                return mono;
             if (Tint == 1)
                 return vivid;
-            Color a = C("DFE8F0"), b = C(vivid);
+            Color a = C(mono), b = C(vivid);
             double f = Tint;
             return string.Format("{0:X2}{1:X2}{2:X2}", (byte)(a.R + (b.R - a.R) * f), (byte)(a.G + (b.G - a.G) * f), (byte)(a.B + (b.B - a.B) * f));
         }

@@ -56,16 +56,32 @@ namespace GlassMonitor
 
         static void Replay()
         {
+            CheckSystemFans();
+            CheckDesktopOverlap();
             var display = new WidgetState();
             for (int i = 0; i < 65; i++) display.Apply(Sample(i));
             Check(display.Samples == 60 && display.Cpu[0] == 5.125 && display.Cpu[59] == 64.125 &&
                 display.Graphics[0] == 93 && display.Graphics[59] == 34, "raw history rollover");
             var s = Sample(64);
+            var history = display.History(s.Utc).ToArray();
+            Check(history.Length == 60 && history[0].Load == 5.125 && history[59].CpuC == 62.75 &&
+                history[59].SensorUtc == s.Utc && history[59].NvmlUtc == s.Utc &&
+                display.History(s.Utc.AddSeconds(60)).Count() == 0, "diagnostic ring age and sample times");
+            var sleepy = new WidgetState();
+            sleepy.Apply(s);
+            sleepy.Apply(Sample(65, "b", 4));
+            var last = sleepy.History(s.Utc.AddSeconds(1)).Last();
+            Check(double.IsNaN(last.GpuC) && double.IsNaN(last.GpuW) && double.IsNaN(last.NvmlRpm) && last.NvmlUtc == default(DateTime) &&
+                sleepy.History(s.Utc.AddSeconds(1)).First().GpuW == 115.5, "no history carry across GPU sleep");
+            sleepy.Apply(Sample(2));
+            Check(sleepy.History(s.Utc.AddSeconds(-62)).Count() == 1, "UTC clock reset");
             Check(display.CpuTemperature == 62.75 && display.CpuPower == 45.25 && display.CpuVoltage == 1.23 &&
                 display.GpuVoltage == .89 && display.GpuTemperature == 66.5, "precision and sources");
             Check(display.Fans.Count == 2 && display.Fans[0].speed == 0, "valid zero RPM");
             var before = display.Cpu.ToArray();
             display.RefreshSensors(s.Gpu, null, s.Utc);
+            Check(display.History(s.Utc).Count() == 60 && display.History(s.Utc).Last().CpuC == 62.75,
+                "no settings callback in sample history");
             Check(!display.Enhanced && double.IsNaN(display.CpuVoltage) && display.Fans.Single() == display.GpuFan,
                 "basic mode preserves GPU fan");
             display.RefreshSensors(s.Gpu, s.Sensors, s.Utc);
@@ -92,6 +108,145 @@ namespace GlassMonitor
 #if WPF_REPLAY
             Glass.CheckAnimation();
 #endif
+        }
+
+        internal static SensorEntry Fan(ushort id, double rpm, DateTime now)
+        {
+            return new SensorEntry(Metric.FanSpeed, id, new Reading(rpm, Unit.Rpm, Source.SensorHost, now));
+        }
+
+        internal static SensorSnapshot Overlap(DateTime utc)
+        {
+            // Mixed report captured from a desktop. Order and individual speeds
+            // carry no information about the wiring of the numbered headers.
+            return new SensorSnapshot(LinkState.Ready, new[] {
+                Fan(702, 752.92804, utc), Fan(2101, 750, utc), Fan(2401, 0, utc),
+                Fan(701, 728.155334, utc), Fan(2301, 724, utc)
+            });
+        }
+
+        static void CheckDesktopOverlap()
+        {
+            var state = new WidgetState();
+            var gpu = Sample(1).Gpu;
+            var t = Sample(1).Utc;
+            state.RefreshSensors(null, new SensorSnapshot(LinkState.Ready, new[] {
+                Fan(2891, 1700, t), Fan(2871, 2100, t), Fan(2881, 2100, t)
+            }), t);
+            Check(state.Fans.Select(x => x.name).SequenceEqual(new[] { "CPU", "GPU", "MEM" }),
+                "explicit memory tachometer does not collide with GPU");
+            state = new WidgetState();
+            var both = Overlap(t);
+            state.RefreshSensors(gpu, both, t);
+            Check(state.Fans.Select(x => x.name).SequenceEqual(new[] { "CPU", "GPU", "CASE" }) &&
+                state.Fans[0].speed == 750 && state.Fans[2].speed == 724 &&
+                state.DisplayedFanFrame.Entries.Length == 5, "duplicate desktop banks in the live report");
+            state.SelectGpu(null, t);
+            Check(state.Fans.Count == 2 && state.DisplayedFanFrame == both, "GPU selection cannot revive hidden headers");
+            foreach (int seconds in new[] { 1, 5, 6 })
+            {
+                var next = t.AddSeconds(seconds);
+                var numbered = new SensorSnapshot(LinkState.Ready, new[] { Fan(701, 0, next), Fan(702, 800, next) });
+                state.RefreshSensors(null, numbered, next);
+                Check(state.Fans.Count == 2 && (seconds < 6 ?
+                    state.Fans.All(f => double.IsNaN(f.speed)) && state.Fans[0].name == "CPU" :
+                    state.Fans[0].name == "FAN1" && state.Fans[0].speed == 0 && state.Fans[1].speed == 800),
+                    "named source TTL and numbered fallback " + seconds);
+            }
+            t = t.AddSeconds(7);
+            state.RefreshSensors(null, Overlap(t), t);
+            Check(state.Fans.Count == 2 && state.Fans[0].name == "CPU", "named source returns immediately");
+            state.RefreshSensors(null, null, t);
+            Check(!state.Enhanced && state.Fans.Count == 0, "clear desktop bank selection");
+            foreach (var ids in new ushort[][] {
+                new ushort[]{ 701,702 }, new ushort[]{ 101,301,701,702 }, new ushort[]{ 2101,701,702 },
+                new ushort[]{ 2101,2301,701,702,703 }, new ushort[]{ 2101,2301,2701,2702 },
+                new ushort[]{ 2101,2401,701,702 }, new ushort[]{ 2801,2821,701,702 }
+            })
+            {
+                state = new WidgetState();
+                state.RefreshSensors(null, new SensorSnapshot(LinkState.Ready,
+                    ids.Select(id => Fan(id, 795, t)).ToArray()), t);
+                Check(state.Fans.Count == ids.Length, "independent or incomplete banks at identical RPM");
+            }
+            Console.WriteLine("PASS desktop fan source priority, TTL, fallback and equal-speed channels");
+        }
+
+        static void CheckSystemFans()
+        {
+            foreach (ushort invalid in new ushort[] { 700, 800, 810, 880, 890, 900, 901, 3701 })
+                Check(BoardSlots.Header(invalid) == 0, "unassigned fan slot " + invalid);
+            Check(BoardSlots.Header(899) == 899 && BoardSlots.Label(899) == "MEM9", "last memory header");
+            Check(BoardSlots.Label(701) == "FAN1" && BoardSlots.Label(799) == "FAN99" &&
+                BoardSlots.Label(831) == "SYS" && BoardSlots.Label(841) == "PSU" &&
+                BoardSlots.Label(851) == "SSD" && BoardSlots.Label(862) == "AUX2" &&
+                BoardSlots.Label(871) == "GPU" && BoardSlots.Label(881) == "CPU", "stable fan labels");
+
+            var display = new WidgetState();
+            var input = Sample(1);
+            var now = input.Utc;
+            var game = input.Gpu;
+            var supply = new GpuAccess.Profile(2, 1, 1, 0);
+            var prior = Sample(0).Gpu;
+            foreach (var gpu in new[] { prior, game })
+            {
+                gpu.card.Known = gpu.ExternalWork = true;
+                gpu.card.Node = 7;
+                gpu.card.Vendor = 1;
+                gpu.Observe(gpu == game ? prior : null, supply, 1);
+            }
+            var chassis = new SensorSnapshot(LinkState.Ready, new[] {
+                Fan(2821, 0, now), Fan(2401, 0, now), Fan(2811, 1200, now), Fan(2801, 1200, now)
+            });
+            display.RefreshSensors(game, chassis, now);
+            Check(game.MobileConfirmed && display.HidingNvmlFan &&
+                display.Fans.Select(f => f.name).SequenceEqual(new[] { "LEFT", "MID", "RIGHT" }) &&
+                display.Fans[2].speed == 0, "keep equal RPM channels and stopped fan, hide unused pump and overlapping driver group");
+            display.SelectGpu(Sample(2, "b", 4).Gpu, now.AddSeconds(1));
+            Check(display.Asleep && display.Fans.Count == 3 && display.DisplayedFanFrame == chassis,
+                "GPU sleep or switch must not clear chassis channels");
+            var partial = new SensorSnapshot(LinkState.Ready, new[] { Fan(2821, 900, now.AddSeconds(2)) });
+            display.RefreshSensors(null, partial, now.AddSeconds(2));
+            Check(display.Fans.Count == 3 && double.IsNaN(display.Fans[0].speed) &&
+                display.Fans[2].speed == 900, "temporary fan loss preserves its slot but drops the number");
+            display.RefreshSensors(null, partial, now.AddSeconds(6));
+            Check(display.Fans.Single().name == "RIGHT", "expired positions do not relabel remaining fans");
+
+            display = new WidgetState();
+            var desktop = Sample(1).Gpu;
+            display.RefreshSensors(desktop, new SensorSnapshot(LinkState.Ready, new[] { Fan(702, 1200, now) }), now);
+            Check(display.Fans.Count == 2 && display.Fans.Contains(display.GpuFan) && display.Fans[1].name == "FAN2",
+                "unrelated desktop fan does not mask NVML");
+            display = new WidgetState();
+            display.RefreshSensors(desktop, new SensorSnapshot(LinkState.Ready, new[] { Fan(2871, 975, now) }), now);
+            Check(display.Fans.Single().speed == 975 && display.HidingNvmlFan, "prefer explicit GPU fan over driver group");
+
+            display = new WidgetState();
+            display.RefreshSensors(null, new SensorSnapshot(LinkState.Ready, new[] {
+                Fan(702, 500, now), Fan(2831, 1000, now), Fan(2871, 1400, now), Fan(2881, 900, now) }), now);
+            Check(display.Fans.Select(f => f.name).SequenceEqual(new[] { "CPU", "GPU", "SYS", "FAN2" }),
+                "compact roles precede numbered channels");
+
+            var code = CpuSource.IntelCode.Sample(1.229, true, now);
+            var referenceFrame = new SensorSnapshot(LinkState.Ready, new[] { code });
+            display.RefreshSensors(null, referenceFrame, now);
+            Check(display.CpuVoltageReference && display.CpuVoltage == 1.229, "code shown only as reference");
+            display.RefreshSensors(null, referenceFrame, now.AddSeconds(6));
+            Check(!display.CpuVoltageReference && double.IsNaN(display.CpuVoltage), "reference expires");
+            display.RefreshSensors(null, referenceFrame, now);
+            display.RefreshSensors(null, null, now);
+            Check(!display.CpuVoltageReference && double.IsNaN(display.CpuVoltage), "reference cleared in basic mode");
+            var measured = new SensorEntry(Metric.CpuVoltage, 7, new Reading(1.08, Unit.Volts, Source.SensorHost, now));
+            display.RefreshSensors(null, new SensorSnapshot(LinkState.Ready, new[] { code, measured }), now);
+            Check(!display.CpuVoltageReference && display.CpuVoltage == 1.08, "board beats redundant reference");
+            display.RefreshSensors(null, referenceFrame, now);
+            foreach (ushort id in new ushort[] { 6, 7, 8, 9, 10, 11, 12 })
+            {
+                var voltage = new SensorEntry(Metric.CpuVoltage, id, new Reading(1.021, Unit.Volts, Source.SensorHost, now));
+                display.RefreshSensors(null, new SensorSnapshot(LinkState.Ready, new[] { voltage }), now);
+                Check(display.CpuVoltage == 1.021 && !display.CpuVoltageReference, "accepted CPU voltage source " + id);
+            }
+            Console.WriteLine("PASS chassis labels, zero RPM, adapter independence, fan loss, NVML overlap and Vcore sources");
         }
     }
 
@@ -132,7 +287,7 @@ namespace GlassMonitor
         static void CheckTrace()
         {
             var trace = new HistoryTrace();
-            var bar = new ThreadBar(new ProcessorInfo(), 0, false) {
+            var bar = new CoreBar(new ProcessorInfo(), 0, false) {
                 box = new Rect(0, 0, 10, barH), fill = new RectangleGeometry() };
             var data = Enumerable.Range(0, 60).Select(i => (double)i).ToArray();
             var series = Array.AsReadOnly(data);
@@ -237,12 +392,207 @@ namespace GlassMonitor
             Console.WriteLine("PASS ring timing");
         }
 
+        static void CheckLaptop(ProcessorInfo[] topology)
+        {
+            const string counter = "luid_0x00000000_0x12345678_phys_0";
+            string engine = "pid_123_" + counter + "_eng_0_engtype_3D";
+            int luid = engine.IndexOf("luid_", StringComparison.Ordinal);
+            WidgetReplay.Check(Passive.ExternalEngine(engine, luid, counter, "pid_12_") &&
+                !Passive.ExternalEngine(engine, luid, counter, "pid_123_") &&
+                !Passive.ExternalEngine(engine, luid, counter + "0", "pid_12_") &&
+                !Passive.ExternalEngine(engine, luid, "luid_0x00000000", "pid_12_"), "PDH process and adapter scope");
+
+            var view = new Glass(topology) { chosen = "d", profile = new GpuAccess.Profile(2, 1, 1, 0) };
+            view.BuildMenu();
+            object header = null;
+            for (int i = 0; i < 24; i++)
+            {
+                bool game = i >= 10 && i < 18;
+                var input = WidgetReplay.Sample(i, "d", game || (i < 10 && i % 2 == 0) ? 1 : 4);
+                var gpu = input.Gpu;
+                gpu.card.Known = true;
+                gpu.card.Node = 7;
+                gpu.card.Vendor = 1;
+                gpu.VoltageKey = -1;
+                gpu.ExternalWork = game;
+                if (!game) gpu.Usage = new Reading(double.NaN, Unit.Percent, Source.Pdh, input.Utc);
+                gpu.Observe(view.current, view.profile, 1);
+                if (!gpu.MobileConfirmed) gpu.details = null;
+                view.devices = new[] { gpu };
+                view.SelectCard(false);
+                view.GpuHeader();
+                view.ApplySnapshot(new MonitorSnapshot(input.System, gpu, null, input.Utc), false);
+                var expected = i >= 22 ? GpuActivity.Sleeping :
+                    game && i >= 11 ? GpuActivity.Active : GpuActivity.Standby;
+                WidgetReplay.Check(view.state.Activity == expected && view.state.Asleep == gpu.asleep &&
+                    view.state.Samples == i + 1 && view.state.GpuName == "GPU d", "mobile display " + i);
+                var row = (System.Windows.Controls.StackPanel)view.Option(4).Header;
+                var option = (System.Windows.Controls.Button)view.gpuChoices.Children[2];
+                var sub = (System.Windows.Controls.StackPanel)option.Content;
+                WidgetReplay.Check(((System.Windows.Controls.TextBlock)row.Children[0]).Text.EndsWith(ActivityText(expected)) &&
+                    ((System.Windows.Controls.TextBlock)sub.Children[1]).Text.EndsWith(ActivityText(expected)), "mobile menu " + i);
+                if (i == 0) header = row;
+                if (i < 10) WidgetReplay.Check(header == row, "raw power rebuilt standby header");
+                if (i == 9 || i == 23) WidgetReplay.Check(view.videoHeight == 27, "compact standby/sleep");
+                if (i == 11 || i == 16) WidgetReplay.Check(view.videoHeight == 54 && view.state.GpuTemperature == 66.5 &&
+                    view.state.GpuPower == 115.5 && double.IsNaN(view.state.GpuVoltage), "measured game values");
+                if (gpu.asleep) WidgetReplay.Check(view.state.Graphics[59] < 0 && view.state.VramMax == 0 &&
+                    double.IsNaN(view.state.GpuTemperature) && !view.state.Fans.Contains(view.state.GpuFan),
+                    "no stale measurements during debounce");
+                var visual = new DrawingVisual();
+                using (var dc = visual.RenderOpen()) view.OnRender(dc);
+            }
+            Console.WriteLine("PASS mobile WPF standby, submenu, game, sleep and immediate invalidation");
+        }
+
+        static void CheckFanRow(ProcessorInfo[] topology)
+        {
+            var view = new Glass(topology);
+            var sample = WidgetReplay.Sample(1);
+            var board = new SensorSnapshot(LinkState.Ready, new[] {
+                WidgetReplay.Fan(2829, 12000, sample.Utc), WidgetReplay.Fan(2831, 0, sample.Utc),
+                WidgetReplay.Fan(2871, 2300, sample.Utc)
+            });
+            for (int i = 0; i < 6; i++)
+                view.ApplySnapshot(new MonitorSnapshot(sample.System, sample.Gpu, board, sample.Utc), false);
+            WidgetReplay.Check(view.fanRows == 1 && view.Height == 212 && view.state.Fans.Count == 3,
+                "three chassis fans keep the standard single row");
+            var group = new DrawingGroup();
+            using (view.d = group.Open()) view.Fans();
+            view.d = null;
+            var labels = Parts(group).OfType<GlyphRunDrawing>().Select(x => x.Bounds).OrderBy(x => x.Left).ToArray();
+            WidgetReplay.Check(labels.Length >= 7 && labels.Last().Right < view.Width, "WPF fan row has heading and three pairs");
+            for (int i = 1; i < labels.Length; i++)
+                WidgetReplay.Check(labels[i].Left >= labels[i - 1].Right, "overlapping RPM text at " + i);
+            Console.WriteLine("PASS WPF compact fan labels and RPM spacing");
+            view = new Glass(topology);
+            board = WidgetReplay.Overlap(sample.Utc);
+            for (int i = 0; i < 6; i++)
+                view.ApplySnapshot(new MonitorSnapshot(sample.System, sample.Gpu, board, sample.Utc), false);
+            WidgetReplay.Check(view.fanRows == 1 && view.Height == 212 && view.state.Fans.Count == 3,
+                "overlap must not add a second row");
+            var report = new System.Text.StringBuilder();
+            view.DescribeFanDisplay(report);
+            WidgetReplay.Check(report.ToString().Contains("FAN1") && report.ToString().Contains("FAN2") &&
+                report.ToString().Contains("hidden: named desktop headers"), "show suppression reason in diagnostics");
+            report.Clear();
+            view.AppendHistory(report, sample.Utc);
+            WidgetReplay.Check(report.ToString().Contains("1200 FAN2@702=752.928") &&
+                report.ToString().Contains("CPU@2101=750,AIO@2401=0,FAN1@701=728.1553,CASE@2301=724"),
+                "unfiltered fan history includes real zeros and NVML estimate separately");
+            view.ApplySnapshot(new MonitorSnapshot(sample.System, sample.Gpu, board, sample.Utc.AddSeconds(7)), false);
+            report.Clear();
+            view.AppendHistory(report, sample.Utc.AddSeconds(7));
+            WidgetReplay.Check(report.ToString().TrimEnd().EndsWith("N/A -"), "no stale historical RPM");
+            Console.WriteLine("PASS desktop single row and overlap diagnostic");
+        }
+
+        static MonitorSnapshot CoreSample(int tick, double a, double b)
+        {
+            var sample = WidgetReplay.Sample(tick);
+            var values = new[] { a, b, 15, 27 }.Select(x => new Reading(x, Unit.Percent, Source.Pdh, sample.Utc)).ToArray();
+            var s = sample.System;
+            return new MonitorSnapshot(new SystemSample(s.Cpu, s.Clock, s.MemoryUsed, s.MemoryTotal, values),
+                sample.Gpu, sample.Sensors, sample.Utc);
+        }
+
+        static void CheckCoreBars()
+        {
+            var sets = new System.Collections.Generic.Dictionary<int, int> { { 0, 3 }, { 1, 3 }, { 64, 3 } };
+            var masks = new System.Collections.Generic.Dictionary<int, int> { { 0, 5 }, { 1, 5 }, { 64, 6 } };
+            WidgetReplay.Check(CpuTopology.SameCores(sets, masks), "different group-local numbering");
+            masks[1] = 7;
+            WidgetReplay.Check(!CpuTopology.SameCores(sets, masks) && !CpuTopology.SameCores(masks, sets),
+                "contradictory sibling sets cannot be merged");
+            var topology = new[] {
+                new ProcessorInfo { core = 3, lp = 7, level = 1 }, new ProcessorInfo { core = 3, lp = 6, level = 1 },
+                new ProcessorInfo { core = 4, lp = 11, level = 1 }, new ProcessorInfo { core = 5, lp = 12, level = 0 }
+            };
+            CpuTopology.Arrange(topology, true);
+            var view = new Glass(topology);
+            var pair = view.bars[0];
+            WidgetReplay.Check(view.logicalCount == 4, "diagnostic thread count must not follow cells");
+            var single = view.bars[1];
+            view.ApplySnapshot(CoreSample(1, 95, 44), false);
+            var hi = pair.fill.Rect;
+            var lo = pair.overlap.Rect;
+            WidgetReplay.Check(view.bars.Length == 3 && Math.Abs(hi.Height - .95 * barH) < .00001 &&
+                Math.Abs(lo.Height - .44 * barH) < .00001 && Math.Abs(hi.Bottom - pair.box.Bottom) < .00001 &&
+                Math.Abs(lo.Bottom - pair.box.Bottom) < .00001,
+                "SMT layers must share a baseline and retain max/min");
+            foreach (double tint in new[] { 0.0, 1.0 })
+            {
+                view.SetValue(TintProperty, tint);
+                var drawing = new DrawingGroup();
+                using (view.d = drawing.Open()) view.Activity();
+                view.d = null;
+                Func<Geometry, Color> color = g => ((SolidColorBrush)Parts(drawing).OfType<GeometryDrawing>()
+                    .Single(x => x.Geometry == g).Brush).Color;
+                WidgetReplay.Check(color(pair.fill) == view.C(tint == 0 ? "9DAAB8" : "649AB9") &&
+                    color(pair.overlap) == view.C(tint == 0 ? "F7FBFF" : "A2E5FF") &&
+                    color(single.fill) == color(pair.overlap), "SMT and single-thread contrast");
+            }
+            view.ApplySnapshot(CoreSample(2, 44, 95), true);
+            WidgetReplay.Check(!pair.Advance(MotionTime + .1) && hi == pair.fill.Rect && lo == pair.overlap.Rect &&
+                view.tipLoad.Text == "44.0%" && view.tipLoadSecond.Text == "95.0%", "swap updates only logical values");
+            view.UpdateMotion(false);
+            pair.SetTarget(100, 24, 0, true);
+            pair.Advance(.38);
+            WidgetReplay.Check(Math.Abs(pair.fill.Rect.Height / barH - .995) < .00001, "SMT max rise at 380 ms");
+            pair.Advance(.48);
+            WidgetReplay.Check(Math.Abs(pair.overlap.Rect.Height / barH - .26) < .00001, "SMT min fall at 480 ms");
+            string preference = UiLanguage.Preference;
+            foreach (string language in new[] { UiLanguage.Chinese, UiLanguage.English })
+            {
+                UiLanguage.Select(language);
+                view.BarText();
+                string lp = UiLanguage.Text("逻辑处理器 ", "Logical processor ");
+                WidgetReplay.Check(view.tipLine.Text.StartsWith(UiLanguage.Text("物理核心 3", "Physical core 3")) &&
+                    view.tipLine.Text.Contains("P-Core") && view.tipDetail.Text == lp + "6" && view.tipSecond.Text == lp + "7",
+                    "bilingual SMT tooltip order");
+            }
+            UiLanguage.Select(preference);
+            view.ApplySnapshot(CoreSample(3, double.NaN, 66), false);
+            WidgetReplay.Check(pair.HasTarget && !pair.HasOverlap && Math.Abs(pair.fill.Rect.Height - .66 * barH) < .00001 &&
+                !view.tipLoad.Text.Contains("%") && view.tipLoadSecond.Text == "66.0%", "missing sibling must not become zero");
+            view.ApplySnapshot(CoreSample(4, double.NaN, double.NaN), false);
+            WidgetReplay.Check(!pair.HasTarget && !pair.HasOverlap, "missing pair must hide both fills");
+            view.HideBar();
+            view.LocateBar(new Point(pair.box.Left + 1, rowY + 2));
+            WidgetReplay.Check(view.targetBar == pair && view.delay.IsEnabled && view.delay.Interval.TotalMilliseconds == 220,
+                "initial tooltip delay");
+            view.LocateBar(new Point((pair.box.Right + single.box.Left) / 2, rowY + 2));
+            WidgetReplay.Check(view.targetBar != null, "hover gap dropped target");
+            view.LocateBar(new Point(single.box.Left + 1, rowY + 2));
+            WidgetReplay.Check(view.targetBar == single && view.tipLine.Text.Contains("11") && view.tipLoad.Text == "15.0%",
+                "single-thread tooltip uses original sample index");
+            view.HideBar();
+            view.PrepareBars(new[] {
+                new ProcessorInfo { core = 0, lp = 0, level = 0 }, new ProcessorInfo { group = 1, core = 0, lp = 0, level = 0 },
+                new ProcessorInfo { lp = 1 }, new ProcessorInfo { lp = 2 },
+                new ProcessorInfo { core = 1, lp = 3, level = 0 }, new ProcessorInfo { core = 1, lp = 4, level = 0 },
+                new ProcessorInfo { core = 1, lp = 5, level = 0 },
+                new ProcessorInfo { core = 2, lp = 6, level = 1 }, new ProcessorInfo { core = 2, lp = 7, level = 0 },
+                new ProcessorInfo { core = 3, lp = 8, level = 0 }, new ProcessorInfo { core = 3, lp = 8, level = 0 }
+            }, true);
+            WidgetReplay.Check(view.bars.Length == 11, "cross-group, unknown, triple, mismatched and duplicate IDs must not merge");
+            view.PrepareBars(Enumerable.Range(0, 256).Select(i => new ProcessorInfo {
+                group = i / 64, core = i % 64 / 2, lp = i % 64, level = 0 }).ToArray(), true);
+            WidgetReplay.Check(view.bars.Length == 128 && view.bars.Select(b => b.box.Top).Distinct().Count() > 1 &&
+                view.bars.All(b => b.box.Width > 0 && b.box.Left >= 16 && b.box.Right <= 238.001 &&
+                    b.box.Top >= rowY && b.box.Bottom <= rowY + barH + .001), "group-local SMT rows outside strip");
+            Console.WriteLine("PASS SMT min/max, exchange, missing values, bilingual hover, mixed topology and 256 threads");
+        }
+
         internal static void CheckAnimation()
         {
             CheckMotion();
+            CheckCoreBars();
             var topology = Enumerable.Range(0, 18).Select(i => new ProcessorInfo {
                 core = i, lp = i, level = i < 6 ? 1 : 0 }).ToArray();
             CpuTopology.Arrange(topology, true);
+            CheckFanRow(topology);
+            CheckLaptop(topology);
             var live = new Glass(topology);
             var still = new Glass(topology);
             CheckMenuCurves(still);
@@ -253,13 +603,13 @@ namespace GlassMonitor
                 still.ApplySnapshot(input, false);
                 WidgetReplay.Check(live.state.Cpu.SequenceEqual(still.state.Cpu) &&
                     live.state.Graphics.SequenceEqual(still.state.Graphics) && live.state.Samples == still.state.Samples &&
-                    live.tipDetail.Text == still.tipDetail.Text &&
-                    live.tipDetail.Text.Contains(F(input.System.Processor(0).Value, "0.0") + "%"),
+                    live.tipLoad.Text == still.tipLoad.Text &&
+                    live.tipLoad.Text == F(input.System.Processor(0).Value, "0.0") + "%",
                     "animations changed readings or tooltip");
             }
             WidgetReplay.Check(live.motionClock != null && live.motionClock.IsEnabled && still.motionClock == null, "one animated and one static view");
             var history = live.state.Cpu.ToArray();
-            var tooltip = live.tipDetail.Text;
+            var tooltip = live.tipLoad.Text;
             live.UpdateMotion(false);
             WidgetReplay.Check(!live.motionClock.IsEnabled &&
                 live.bars[0].fill.Rect == still.bars[0].fill.Rect, "stop at latest target");
@@ -271,7 +621,7 @@ namespace GlassMonitor
                 var image = new RenderTargetBitmap(254, (int)live.Height, 96, 96, PixelFormats.Pbgra32);
                 image.Render(visual);
                 WidgetReplay.Check(!visual.ContentBounds.IsEmpty && live.state.Cpu.SequenceEqual(history) &&
-                    live.tipDetail.Text == tooltip, "render must not mutate samples");
+                    live.tipLoad.Text == tooltip, "render must not mutate samples");
             }
             Console.WriteLine("PASS offline WPF drawing, animated/static history parity and tooltip");
 
@@ -306,7 +656,7 @@ namespace GlassMonitor
             live.ApplySnapshot(next, true);
             WidgetReplay.Check(live.state.Vram == 2 && live.videoRing.Progress == 5.0 / 8,
                 "VRAM label updates before the animated arc");
-            string latest = live.tipDetail.Text;
+            string latest = live.tipLoad.Text;
             int frames = 0;
             var dot = Marker(RenderTrace(live.cpuTrace));
             double from = live.bars[0].fill.Rect.Height;
@@ -326,7 +676,7 @@ namespace GlassMonitor
             live.Close();
             WidgetReplay.Check(changes > 3 && !live.motionClock.IsEnabled, "WPF motion did not tick and stop: " + changes +
                 " clock " + live.motionClock.IsEnabled);
-            WidgetReplay.Check(live.videoRing.Progress == .25 && live.state.Cpu[59] == 65.125 && live.tipDetail.Text == latest &&
+            WidgetReplay.Check(live.videoRing.Progress == .25 && live.state.Cpu[59] == 65.125 && live.tipLoad.Text == latest &&
                 Math.Abs(live.bars[0].fill.Rect.Height - live.state.ProcessorLoad(0) * barH / 100) < .00001,
                 "N0 readings and final geometry");
             WidgetReplay.Check(frames > 3, "missing motion frames");

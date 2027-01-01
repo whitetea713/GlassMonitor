@@ -4,7 +4,7 @@
 
 I like the desktop widgets on macOS, so I made one for my Windows PC. When the fans suddenly spin up, I can glance at the two graphs in the corner and see what the CPU and GPU were doing a few seconds ago.
 
-**[Download Glass Monitor for Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)** · About 3.3 MB · Requires .NET Framework 4.8
+**[Download Glass Monitor v0.5.0 for Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)** · About 3.3 MB · Requires .NET Framework 4.8
 
 Run `GlassMonitor-Setup.exe` to install or update. When updating, let setup close and reopen the widget when prompted. Your preferences are preserved. The installer is unsigned, so Windows may show an unknown publisher warning. [Verify the download](docs/Getting-started.en.md#verify)
 
@@ -12,9 +12,9 @@ Run `GlassMonitor-Setup.exe` to install or update. When updating, let setup clos
 
 *The widget stays monochrome until you hover. Both views show the same sample readings with Enhanced Sensors on.*
 
-My favorite part is the row of bars under CPU. Overall usage is only **28%** in the picture, yet the third bar in the P group is nearly full. Each bar represents one logical processor. Hover over it to see its usage and which physical core it belongs to.
+My favorite part is the row of bars under CPU. Overall usage is only **28%** in the picture, yet the third bar in the P group is nearly full. In v0.5.0, shown here, each bar represents one logical processor. Hover over it to see its usage and which physical core it belongs to.
 
-**[v0.5.0](CHANGELOG.md)** brings the tip of the CPU graph and the bars below it into sync. GPU and language choices now open inside the same menu.
+**[In the 0.5.4 source](CHANGELOG.md)**, two threads on the same core share one bar. The brighter part shows where their loads overlap. Hover to see both readings. This update also improves laptop GPU monitoring, fan and voltage readings, and adds 60 seconds of diagnostic history. The download above is still v0.5.0.
 
 ## Make it yours
 
@@ -22,7 +22,7 @@ Open **Glass Monitor** from Start. Drag the widget where you want it, then right
 
 The default setup shows CPU and GPU activity and memory usage without admin rights or extra drivers.
 
-For temperatures, power, voltages and fan speeds, right-click and turn on [Enhanced Sensors](docs/Getting-started.en.md#sensors). The first time, approve the admin prompt with your current Windows account. Some readings require [PawnIO](https://pawnio.eu/), which you install separately.
+For temperatures, power, voltages and fan speeds, right-click and turn on [Enhanced Sensors](docs/Getting-started.en.md#sensors). The first time, approve the admin prompt with your current Windows account. Some readings require [PawnIO](https://pawnio.eu/), which you install separately in v0.5.0. Packages built from the 0.5.4 source include the official driver installer as an option.
 
 [Update or uninstall](docs/Getting-started.en.md#update) · [Portable version](docs/Getting-started.en.md#portable) · [Known limitations](docs/Limitations.en.md)
 

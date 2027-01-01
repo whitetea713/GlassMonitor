@@ -1,6 +1,6 @@
-﻿# 0.5.0 · Windows x64
+﻿# 0.5.4 · Windows x64 源码与打包
 
-卡片、用户安装器、增强工具和采集器的产品版本为 0.5.0。Windows 文件版本 0.5.0.0 高于 v0.4.5 和两次 v0.4.6 Preview。可从以上版本直接更新。若已安装的采集器早于 Preview 2，导出完整风扇明细前请同意更新增强组件并确认 UAC。实时协议保持 v1，旧版 0.4.5 采集器仍可返回原有诊断。
+当前源码的卡片、用户安装器、增强工具和采集器产品版本均为 0.5.4，Windows 文件版本为 0.5.4.0。实时协议保持 v1。要取得完整的风扇、电压及热限制诊断，需同步更新增强采集器。已发布的 v0.5.0 仍按[使用指南](Getting-started.md)安装。
 
 在 Windows x64 仓库根目录运行以下命令。完整打包需要 .NET Framework 4.8 和系统 PowerShell，首次下载锁定的 NuGet 依赖及 Inno Setup 编译器。
 
@@ -8,12 +8,12 @@
     .\tests\Package.ps1 -Release <本次构建的release目录>
     .\tests\UserSetup.ps1 -Stage <包含release目录的本次构建目录>
 
-发布 release 下的 GlassMonitor-Setup.exe、便携 ZIP、SHA256SUMS.txt。EXE 与 ZIP 内 Install.exe 字节相同。正式版标记为 Latest，手动工作流需同步更新标签和两个文件的 SHA-256。邀请测试时，在 preview 分支更新[测试页](Preview.md)，以 Pre-release 发布，保留现有 Latest。-BasicOnly 只用于离线开发。发行包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
+发布 release 下的 GlassMonitor-Setup.exe、便携 ZIP、SHA256SUMS.txt。EXE 与 ZIP 内 Install.exe 字节相同。正式版标记为 Latest，手动工作流需同步更新标签和两个文件的 SHA-256。源码更新直接进入 main，实机验证参考[测试指南](Testing.md)。源码推送不会自动发布安装包。-BasicOnly 只用于离线开发。发行包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
 
 ## 入口与权限
 
 - 直接运行 GlassMonitor.exe 为便携模式。Install.exe 使用 Inno Setup 7.1.1，安装到当前账户的 %LocalAppData%\Programs\GlassMonitor，添加开始菜单和 Windows 卸载入口。设置单独保存在 %LocalAppData%\GlassMonitor。具体迁移、升级及卸载步骤见[使用指南](Getting-started.md)。
-- 增强采集须用户主动启用。缺少组件时，便携用户先确认切换安装版，再由 EnhancedSetup.exe 提示授权。关闭开关不卸载。驱动检查仅查询本机服务状态，用户可自行决定是否访问官网。
+- 增强采集须用户主动启用。缺少组件时，便携用户先确认切换安装版，再由 EnhancedSetup.exe 提示授权。关闭开关不卸载。检测到缺少驱动时，可选择同时安装随包提供的官方 PawnIO，或只安装采集器。
 - 兼容更新仅在已安装组件通过目录与任务校验、没有额外文件、全部依赖与本版一致且旧主机版本较低时替换 SensorHost.exe。不会更改任务或驱动。损坏组件修复须单独确认，移除后重新安装。安装与任务注册不构成跨系统事务。
 - UserSetup.ps1 仅针对编译时隔离的名称、目录、启动项和卸载项。它验证安装、覆盖更新和卸载，跳过真实增强组件。不要在生产目录使用测试包。
 

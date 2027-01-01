@@ -40,7 +40,7 @@ class DiagnosticsTest
         BoardReadings.FanSummary(BoardProbe.Asus, 0, 0, 1);
         var traced = BoardSample(secret, now);
         var report = Diagnostics.Finish();
-        Check(live.Count == 3 && traced.Count == live.Count, "No extra fan records");
+        Check(live.Count == 4 && traced.Count == live.Count, "No extra fan records");
         for (int i = 0; i < live.Count; i++)
             Check(live[i].Instance == traced[i].Instance && live[i].Reading.Value == traced[i].Reading.Value &&
                 live[i].Reading.TimestampUtc == traced[i].Reading.TimestampUtc, "No change to fan selection");
