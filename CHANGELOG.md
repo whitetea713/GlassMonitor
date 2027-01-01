@@ -1,10 +1,10 @@
 ﻿# 更新日志
 
-## 0.5.4 · 源码更新，尚未发布 / Unreleased
+## 0.5.4 · Windows x64
 
-[正式版下载 · v0.5.0 / Latest release](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.5.0) · [实机测试指南 / Hardware checks](docs/Testing.md)
+[正式版下载 · v0.5.4 / Release](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.5.4) · [实机测试指南 / Hardware checks](docs/Testing.md)
 
-### 从 v0.5.0 到现在
+### 相比 v0.5.0 的变化
 
 - **一颗核心，一格负载。** Windows 确认两个逻辑处理器属于同一物理核心时，两路负载从底部叠画。例如 95% 和 44% 会亮到 44%，再用浅色延伸到 95%。两路互换时柱形不动。单线程核心仍是单柱，拓扑不确定时分开显示。
 - **悬停看明细。** 停留 220 毫秒后显示提示，移到相邻柱时直接切换。双线程按逻辑处理器编号分别显示实测占用率，缺测不会显示成 0%。调整了静置对比度、曲线粗细和选中描边，应用和安装程序换用 B3 图标。采样仍为每秒一次。
@@ -12,7 +12,7 @@
 - **风扇与电压。** 改进通用通道与部分华硕、联想设备的转速合并、命名和启动重试，区分停转与缺测。CPU 优先显示供电读数。Intel 缺少实测电压时可显示本轮最高的逐核电压码，仅供参考，报告标为 `IntelCodeMax_V`。
 - **排查与安装。** Shift + 右键导出的本地报告包含最近 60 秒内的样本、传感器来源和支持的 Intel 处理器热限制记录。开启增强采集时可选择安装随包提供的官方 PawnIO 2.2.0，基础监控无需驱动。
 
-已在 Windows 上验证单线程核心显示、菜单、诊断和构建。双线程叠色与 256 线程布局使用模拟数据进行 WPF 回放。真实超线程设备、笔记本独显休眠和不同厂商的风扇接口仍需更多实机验证。
+已在 Windows 上验证单线程核心显示、菜单、诊断和构建。隔离测试覆盖了从 v0.5.0 升级、同版本重装及卸载。双线程叠色与 256 线程布局使用模拟数据进行 WPF 回放。真实超线程设备、笔记本独显休眠和不同厂商的风扇接口仍需更多实机验证。
 
 ### Changes since v0.5.0
 
@@ -22,7 +22,7 @@
 - **Fans and voltage.** Improved naming, duplicate handling and startup retries for generic sources and selected ASUS and Lenovo devices. A stopped fan and a missing reading have distinct states. Measured CPU supply readings take priority. If unavailable, the highest current Intel per-core voltage code can appear as a reference, identified as `IntelCodeMax_V` in diagnostics.
 - **Diagnostics and setup.** Shift + right-click exports up to 60 seconds of local samples, sensor sources and thermal flags on supported Intel CPUs. Enhanced Sensors offers the bundled official PawnIO 2.2.0 installer. Basic monitoring remains driver-free.
 
-Windows checks covered single-threaded cores, menus, diagnostics and packaging. WPF replay used simulated samples for paired cores and the 256-thread layout. Physical SMT systems, laptop GPU sleep and vendor fan support still need wider hardware testing.
+Windows checks covered single-threaded cores, menus, diagnostics and packaging. Isolated setup tests covered an upgrade from v0.5.0, reinstall and uninstall. WPF replay used simulated samples for paired cores and the 256-thread layout. Physical SMT systems, laptop GPU sleep and vendor fan support still need wider hardware testing.
 
 ## 0.5.0 · Windows x64 · [Release](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.5.0)
 

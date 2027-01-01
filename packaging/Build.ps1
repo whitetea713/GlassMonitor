@@ -27,8 +27,8 @@ try {
         (Get-Content THIRD-PARTY-NOTICES.md -Raw -Encoding utf8).Replace('src/SensorHost/dependencies.json','licenses/dependencies.json') | Set-Content "$bundle\THIRD-PARTY-NOTICES.md" -Encoding utf8
         Copy-Item packaging\third-party\* $licenses -Recurse
         Copy-Item src\SensorHost\dependencies.json $licenses
-        # This build is shared directly, without a public source tag. Include
-        # corresponding source in the same installer, never a working tree dump.
+        # Include the corresponding source for offline access alongside the
+        # installer payload. Only package the listed source and build files.
         $src = New-Item -ItemType Directory -Path "$stage\source"
         Copy-Item LICENSE,PRIVACY.md,THIRD-PARTY-NOTICES.md,build.cmd,GlassMonitor.sln $src.FullName
         foreach ($part in 'src\GlassMonitor','src\SensorHost','src\Shared','packaging') {

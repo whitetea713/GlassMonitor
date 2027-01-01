@@ -1,6 +1,6 @@
 # Glass Monitor 0.5.4 · 实机核对 / Hardware checks
 
-运行单个 GlassMonitor-Setup.exe，接受同步更新增强采集器并确认授权。请按[随包说明](../packaging/Unified.md)安装。当前测试包未签名，未公开发布。
+按[使用说明](Getting-started.md)核对正式版安装包的 SHA-256，再运行 GlassMonitor-Setup.exe。测试增强采集时，请按提示同步更新增强采集器并确认授权。
 
 将鼠标停在 CPU 柱上。单线程核心显示一条负载，双线程核心按编号列出两条负载。两条读数互换时，柱形应保持不变。若系统无法确认配对，仍会显示独立的柱。
 

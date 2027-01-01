@@ -4,7 +4,7 @@
 
 我挺喜欢 macOS 的桌面小组件，就给自己的 Windows 桌面也做了一张监控卡片。风扇突然响起来的时候，瞄一眼右上角的两条曲线，就知道刚才是 CPU 忙，还是显卡忙。
 
-**[下载正式版 v0.5.0 · Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)**　约 3.3 MB · 需要 .NET Framework 4.8
+**[下载正式版 v0.5.4 · Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)**　约 7.1 MB · 需要 .NET Framework 4.8
 
 安装和更新都用 `GlassMonitor-Setup.exe`。从旧版升级时，按提示允许安装程序关闭并重新打开卡片，原来的设置会保留。安装包尚未签名，Windows 可能提示发布者未知。[如何校验文件](docs/Getting-started.md#verify)
 
@@ -14,7 +14,7 @@
 
 我最喜欢的是 CPU 下面那排小柱子。看上图，CPU 总占用只有 **28%**，P 组第三根却快到顶了。图中是 v0.5.0 的显示方式，鼠标停上去就能看每个逻辑处理器的占用率和所属的物理核心。
 
-**[源码进度 · 0.5.4](CHANGELOG.md)**　同一颗核心的两个线程现在画在一格里，亮色表示两路重叠的部分，悬停可以分开看读数。还改进了笔记本显卡、风扇和电压读取，增加了最近 60 秒的诊断记录。上方下载仍是 v0.5.0。
+**[v0.5.4 更新了什么？](CHANGELOG.md)** 现在，同一颗物理核心的两个线程共用一格。比如两路负载分别是 95% 和 44%，亮色会填到 44%，再用浅色延伸到 95%。鼠标停上去就能分开看读数。这一版还改进了笔记本独显、风扇和电压读取，诊断报告能回看最近 60 秒的采样。
 
 ## 第一次用
 
@@ -22,7 +22,7 @@
 
 默认就能看 CPU、GPU 负载和内存占用，无需管理员权限或额外驱动。
 
-想看温度、功耗、电压或风扇转速，再右键打开[「增强采集」](docs/Getting-started.md#sensors)。首次安装增强组件需要用当前账户确认管理员授权。部分读数依赖 [PawnIO](https://pawnio.eu/)，v0.5.0 需要另行安装驱动。用 0.5.4 源码打包时，安装程序会随包提供官方驱动安装器，由你选择是否安装。
+想看温度、功耗、电压或风扇转速，再右键打开[「增强采集」](docs/Getting-started.md#sensors)。首次安装增强组件需要用当前账户确认管理员授权。部分读数依赖 [PawnIO](https://pawnio.eu/)。缺少驱动时，可以选择一并安装随包提供的官方驱动，也可以只安装采集器。
 
 [更新与卸载](docs/Getting-started.md#update) · [便携版](docs/Getting-started.md#portable) · [已知限制](docs/Limitations.md)
 

@@ -8,7 +8,7 @@ History contains at most 60 real samples from the last 60 seconds. Package therm
 
 Lenovo and ASUS firmware support needs real hardware tests. A fan first seen at zero may remain hidden until it spins. Numbered fans do not imply physical positions. When desktop sources may overlap, preferring the named group can also hide an independent numbered channel. Its reading remains in diagnostics. A laptop or compact PC may control cooling at the system level. An empty GPU fan list gives no evidence that a fan has stopped. NVML expected RPM can differ from a board tachometer reading. Diagnostics do not activate a sleeping GPU. An older, unauthorized or offline host may leave out enhanced details.
 
-Test and public builds share one installation. Quit manually if setup cannot confirm the widget's account, session and installed path. The app respects Windows policy. A recent event or last task result alone cannot establish the current cause. Missing evidence does not rule out a block.
+Setup updates the existing installation for the current account. Quit manually if setup cannot confirm the widget's account, session and installed path. The app respects Windows policy. A recent event or last task result alone cannot establish the current cause. Missing evidence does not rule out a block.
 
 [简体中文](Limitations.md) · [First run](Getting-started.en.md) · [Home](../README.en.md)
 
