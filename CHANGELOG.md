@@ -1,5 +1,31 @@
 ﻿# 更新日志
 
+## 0.5.0 · Windows x64 · [Release](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.5.0)
+
+- CPU 曲线末端和单核柱使用同一帧样本同步起落。CPU 和 GPU 曲线保留 60 个采样点，显示最近 45 点。内存圆环短暂平滑过渡，数字仍显示实际读数，动画不写入历史，也不增加采集频率。
+- GPU 和语言选择改为在同一个菜单内切页。菜单整体缩放，修复文字与边框抖动，以及关闭时短暂消失又闪回的问题。
+- 正式版整合两轮 Preview 的安装和诊断改进。安装程序经确认可关闭并重新打开卡片。Shift + 右键导出的报告会区分风扇未枚举、暂缺和 0 RPM，并在增强采集不可用时提供任务、连接和策略线索。
+- 更新会保留设置。已安装旧采集器的用户可在安装时单独确认增强升级。没有新增驱动要求。
+
+- The CPU graph tip and core bars move together from the same sample. Both graphs show the latest 45 of 60 samples. Memory rings ease briefly. Numbers and history use measured readings, and polling frequency is unchanged.
+- GPU and language choices now open inside one menu. The menu scales as a single surface to keep text aligned with its border and prevent a flash on dismissal.
+- The stable release includes both preview updates. Setup can close and reopen the widget with your permission. Shift + right-click diagnostics distinguish missing fan channels, missing samples and 0 RPM. Offline reports include task, connection and policy information when available.
+- Updates keep your settings. If you use an older sensor host, setup offers a separate upgrade. Driver requirements are unchanged.
+
+## 0.4.6-preview.2 · Windows x64 · [Preview](https://github.com/whitetea713/GlassMonitor/blob/v0.4.6-preview.2/docs/Preview.md)
+
+- 按住 Shift 右键导出报告，可查看 NVML 各风扇通道的结果、原始读数和增强采集各来源的筛选原因。区分未枚举到、报告零转速、暂时无数据和通道未启用。
+- 完整的增强明细需在安装时同意更新采集器。确认框可从任务栏找回。旧采集器仍可工作。卡片外观、采样频率和读数选择保持不变。
+- Shift + right-click to export per-fan NVML results and trace which sensor sources returned, skipped or filtered each candidate. No channels, zero RPM and missing samples have separate outcomes.
+- Accept the host update during setup for full diagnostics. Find the prompt on the taskbar if covered. The widget still works with the previous host. Layout, sampling rates and reading selection are unchanged.
+
+## 0.4.6-preview.1 · Windows x64 · [Preview](https://github.com/whitetea713/GlassMonitor/blob/v0.4.6-preview.1/docs/Preview.md)
+
+- 直接运行 GlassMonitor-Setup.exe 安装或更新，保留便携 ZIP。经确认后关闭当前账户的安装版卡片，更新完成自动重新打开。无法核实运行副本时提示手动退出。
+- 增强采集离线时可区分策略、签名与其他错误。按需导出任务、版本、数据通道及相关代码完整性事件摘要。沿用 0.4.5 采集器和原有采样逻辑。
+- Run GlassMonitor-Setup.exe to install or update. The portable ZIP remains available. Confirm closing the installed widget to reopen it after setup. Unverified copies require manual exit.
+- Improved offline messages and on-demand diagnostics for policy and signature errors, task status, host version, data channels and matching Code Integrity events. SensorHost and sampling remain at 0.4.5.
+
 ## 0.4.5 · Windows x64
 
 - Shift + 右键可导出本地诊断报告。增强采集器 0.4.5 可在下一轮采样中记录候选原始值、筛选原因和近期异常。普通菜单、硬件访问策略及监控协议不变。

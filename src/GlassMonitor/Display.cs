@@ -153,6 +153,8 @@ namespace GlassMonitor
 
         void Bottom()
         {
+            // Lowering the owner also moves its fading popup behind other apps.
+            if (menuTicking && !revealing) return;
             if (!Topmost) SetWindowPos(hw, new IntPtr(1), 0, 0, 0, 0, 19);
             SyncLayer();
         }

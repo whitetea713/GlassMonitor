@@ -4,6 +4,10 @@ Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。�
 
 ## 按需诊断
 
+导出时会汇总现有样本中的风扇通道、来源类别、转速、接口状态和筛选原因。只用受限名称、数字索引和固定来源标记，不写入传感器路径。不会为报告唤醒休眠独显，或额外发起一轮硬件采集。
+
+交互更新时，安装程序在本机核对运行中卡片的账户、会话和路径。增强采集未就绪时，手动导出报告可能查询最近 24 小时最多 128 条 Windows 代码完整性事件（3077、3033），仅摘录匹配本账户采集器的摘要。不会写入原始日志、事件中的文件路径或账户标识。
+
 按住 **Shift** 右键点击卡片，松开后左键选择「导出诊断报告…」，选择一个本地 `.txt` 文件。普通右键菜单不变。报告不会自动上传，请先检查内容，再决定是否分享。 报告可能包含时间、Windows 版本、部分硬件型号与供电策略、驱动状态、传感器值、筛选结果和错误码。这些信息组合起来可能使设备可辨认。程序不导出账户名、完整路径、SID、序列号、进程列表或原始异常消息。型号仅匹配有限模式，传感器标签使用白名单。
 
 卡片和采集器各在内存保留最近 16 条相关事件，进程退出后清空。采集器仅在收到同账户会话的请求后生成短时诊断快照。报告由卡片保存，不会随卸载删除。请自行清理文件，避免保存到自动同步目录。
@@ -18,6 +22,10 @@ Glass Monitor 在本机读取 CPU、GPU、内存、显示器和供电状态。�
 ## Privacy and local data
 
 Glass Monitor reads hardware and power information locally. Enhanced Sensors may query WMI and motherboard services. It checks running process names locally for other monitors to avoid hardware conflicts. It does not save or upload the process list. The application has no account system, telemetry upload or remote control. Initial builds fetch pinned NuGet packages. Enhanced setup checks the local PawnIO driver status. Missing installer and driver prompts open GitHub or PawnIO in the default browser only on confirmation. There are no background update checks.
+
+During interactive updates setup checks the running widget's account, session and path locally. If Enhanced Sensors is unavailable, manual export may examine up to 128 recent Windows Code Integrity events (3077 and 3033, last 24 hours). Only a summary matching this account's sensor host is included. Raw logs, event file paths and account IDs are excluded.
+
+Fan diagnostics summarize existing readings, channel numbers, provider types, RPM, API status and filtering decisions. Reports use restricted labels and fixed provider names and omit sensor paths. Export does not wake a sleeping GPU or request an extra hardware poll.
 
 On-demand diagnostics may include timestamps, Windows build, partial hardware models, power policy, driver state, readings, filtering decisions and error codes. Together they may identify a device. Model patterns and a sensor label allowlist limit free text. Account names, paths, SIDs, serial numbers, process lists and exception messages are excluded. Each process keeps up to 16 recent events in memory until exit. A same-session request obtains a short-lived snapshot. Hold **Shift** and right-click the widget. Left-click **Export Diagnostics…** and save a local `.txt` file. The normal menu is unchanged. Review the file before sharing. There is no automatic upload. Use a folder outside cloud sync. Delete exports yourself, including after uninstall.
 

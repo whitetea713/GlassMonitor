@@ -10,20 +10,23 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 6
     steps:
-      - name: Fetch the published ZIP
+      - name: Fetch the release installer and ZIP
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.4.5 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip'
+          gh release download v0.5.0 --repo "$env:GITHUB_REPOSITORY" --pattern '*.zip' --pattern 'GlassMonitor-Setup.exe'
           if ($LASTEXITCODE) { throw 'Release download failed' }
       - name: Verify, launch, install and remove
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = "GlassMonitor-0.4.5-win-x64.zip"
-          if ((Get-FileHash $zip).Hash -ne '0f241c11a8b1caa9a29a6a20131edd4ddd9a753175ebf3a9d21bf9add7bf6656') { throw 'Hash mismatch' }
+          $zip = "GlassMonitor-0.5.0-win-x64.zip"
+          if ((Get-FileHash $zip).Hash -ne '5d3e98404e213280957b664fea67edaf4e205816544147e773a41e062bb57102') { throw 'Hash mismatch' }
+          $standalone = (Get-FileHash .\GlassMonitor-Setup.exe).Hash
+          if ($standalone -ne 'f556a81a94c48f75abf44399bf168a898dc6ef3be6ee0d73611878481b09ce64') { throw 'Unexpected installer' }
           Expand-Archive -LiteralPath $zip -DestinationPath Portable
+          if ((Get-FileHash .\Portable\Install.exe).Hash -ne $standalone) { throw 'Installers differ' }
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\GlassMonitor'
           $profileDir = Join-Path $env:LOCALAPPDATA 'GlassMonitor'
           $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GlassMonitor_is1'
@@ -104,8 +107,8 @@ jobs:
           Test-Card Portable
           Assert-Clean
           Write-Host 'PASS basic mode created no system installation'
-          Invoke-UserSetup "$PWD\Portable\Install.exe"
-          if (!(Test-Path $link) -or (Get-ItemProperty $entry).DisplayVersion -ne '0.4.5') { throw 'User registration failed' }
+          Invoke-UserSetup "$PWD\GlassMonitor-Setup.exe"
+          if (!(Test-Path $link) -or (Get-ItemProperty $entry).DisplayVersion -ne '0.5.0') { throw 'User registration failed' }
           Test-Card Installed
           Invoke-UserSetup "$PWD\Portable\Install.exe"
           Write-Host 'PASS Start shortcut, uninstall registration and reinstall'
@@ -114,7 +117,7 @@ jobs:
             $task = Get-ScheduledTask -TaskName $taskName
             if ($task.Actions.Execute -ne "$dir\SensorHost.exe" -or $task.Actions.Arguments -ne '--managed' -or
                 @($task.Actions).Count -ne 1 -or $task.Triggers -or
-                (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.4.5' -or
+                (Get-Item "$dir\SensorHost.exe").VersionInfo.ProductVersion -ne '0.5.0' -or
                 @(Get-ChildItem $dir -File).Count -ne 14) { throw 'Deployment mismatch' }
             Write-Host 'PASS protected payload and on-demand task installed'
             Write-Host "Session $([Diagnostics.Process]::GetCurrentProcess().SessionId)"

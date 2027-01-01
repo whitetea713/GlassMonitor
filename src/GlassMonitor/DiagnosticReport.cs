@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -34,48 +35,85 @@ namespace GlassMonitor
             text.AppendLine(key + " " + r.Source + " " + Number(r.Value) + " " + r.Unit + " " + r.Status);
         }
 
+        // v1 encodes the board source in the instance. Only stable role names
+        // and numeric slots are printed, never hardware identifiers.
+        static string BoardSource(ushort instance)
+        {
+            switch (instance / BoardSlots.Stride)
+            {
+                case 0: return "Board.Library";
+                case 1: return "Board.Shared";
+                case 2: return "Board.Vendor";
+                default: return "unknown";
+            }
+        }
+
+        void DescribeFanDisplay(StringBuilder b)
+        {
+            b.AppendLine("[Fan display] visible=" + state.Fans.Count);
+            b.AppendLine(UiLanguage.Text("接口返回风扇数量 0 只表示未枚举到。0 rpm 表示该通道报告零转速。独显和整机风扇可能来自不同接口。",
+                "A fan count of 0 means none were reported. A 0 rpm reading belongs to a channel. System fans may use a separate interface."));
+            foreach (var fan in state.Fans)
+                b.AppendLine(fan.name + " " + Number(fan.speed) + " rpm" +
+                    (fan == state.GpuFan ? " | NVML group" : " | SensorHost") +
+                    (double.IsNaN(fan.speed) ? " | temporarily unavailable" : ""));
+            if (state.DisplayedFanFrame == null) return;
+            foreach (var item in state.DisplayedFanFrame.Entries)
+            {
+                if (item.Metric != Metric.FanSpeed) continue;
+                int slot = BoardSlots.Header(item.Instance);
+                if (slot >= 400 && item.Reading.Valid && item.Reading.Value == 0 && !state.PumpActive(slot))
+                    b.AppendLine(BoardSlots.Label(slot) + " 0 rpm | " + BoardSource(item.Instance) +
+                        " | hidden: unconfirmed pump header");
+            }
+        }
+
         // Copy UI-owned state on the dispatcher. No hardware refresh or adapter enumeration.
         string WidgetSnapshot()
         {
             var b = new StringBuilder();
             var now = DateTime.UtcNow;
-            b.AppendLine("Glass Monitor " + typeof(Glass).Assembly.GetName().Version + " | " +
+            var assembly = typeof(Glass).Assembly;
+            var product = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+            b.AppendLine("Glass Monitor " + (product == null ? "" : product.InformationalVersion + " ") +
+                "(" + assembly.GetName().Version + ") | " +
                 now.ToString("u", CultureInfo.InvariantCulture));
             b.AppendLine(UiLanguage.Text("仅供本地排查，分享前请检查内容。未列出的名称已隐藏。",
                 "Local diagnostics. Review before sharing. Unlisted names are hidden."));
             b.AppendLine("[Widget] " + (Installed ? "installed" : "portable") +
                 " | Enhanced=" + (enhanced == null ? "off" : link.ToString()));
-            b.AppendLine("CPU threads=" + bars.Length + " load=" + (cpu[59] < 0 ? "N/A" : Number(cpu[59])) +
-                "% GHz=" + Number(cpuGHz) + " Celsius=" + cpuT + " Watts=" + cpuW + " Vcore=" + Number(cpuVoltage));
-            b.AppendLine("RAM GiB=" + Number(ram) + "/" + Number(ramMax));
+            b.AppendLine("CPU threads=" + bars.Length + " load=" + (state.Cpu[59] < 0 ? "N/A" : Number(state.Cpu[59])) +
+                "% GHz=" + Number(state.CpuGHz) + " Celsius=" + F(state.CpuTemperature, "0") + " Watts=" + F(state.CpuPower, "0") + " Vcore=" + Number(state.CpuVoltage));
+            b.AppendLine("RAM GiB=" + Number(state.Ram) + "/" + Number(state.RamMax));
             b.AppendLine("GPU selection=" + (chosen.Length == 0 ? "automatic" : "manual") +
                 " desktopEligible=" + profile.Desktop + " economy=" + profile.Economy);
             foreach (var device in devices)
                 b.AppendLine((device == current ? "* " : "  ") + Model(device.card.Name) +
                     " vendor=" + (device.card.Vendor == 1 ? "NVIDIA" : device.card.Vendor == 2 ? "AMD" :
-                    device.card.Vendor == 3 ? "Intel" : "other") + " " + device.Mode + " " + CardStatus(device));
+                    device.card.Vendor == 3 ? "Intel" : "other") + " " + CardMode(device) + " " + CardStatus(device));
             if (current == null) b.AppendLine("GPU: no adapter selected");
             else
             {
                 AddReading(b, "GPU load", current.Usage, now);
                 AddReading(b, "GPU memory", current.Used, now);
-                b.AppendLine("GPU voltage=" + Number(gpuVoltage) + " V");
+                b.AppendLine("GPU voltage=" + Number(state.GpuVoltage) + " V");
                 var d = current.details;
                 if (current.asleep) b.AppendLine("NVML skipped: adapter sleeping");
-                else if (d == null) b.AppendLine(!profile.Desktop ? "NVML skipped: desktop policy not met" :
-                    "NVML: no sample (eligibility, warm-up or API unavailable)");
+                else if (d == null) b.AppendLine("NVML skipped: " + (current.NvmlSkip ?? "no sample"));
                 else
                 {
                     AddReading(b, "clock", d.Clock, now);
                     AddReading(b, "temperature", d.Temperature, now);
                     AddReading(b, "power", d.Power, now);
-                    AddReading(b, "fan mean", d.Fan, now);
                     b.AppendLine("NVML result codes clock=" + d.ClockCode + " temperature=" + d.TemperatureCode +
-                        " power=" + d.PowerCode + " fan=" + d.FanCode + " (-1=API absent) fans=" + d.FanCount);
+                        " power=" + d.PowerCode);
+                    b.AppendLine("NVML fan sample UTC " + d.Fan.TimestampUtc.ToString("u", CultureInfo.InvariantCulture) +
+                        " | driver expected speed, not a tachometer reading");
+                    d.AppendFanDiagnostics(b);
+                    AddReading(b, "fan mean", d.Fan, now);
                 }
             }
-            b.AppendLine("Visible fans=" + fansShown.Count + " (unconfirmed zero-RPM pumps hidden)");
-            foreach (var fan in fansShown) b.AppendLine(fan.name + " " + Number(fan.speed) + " rpm");
+            DescribeFanDisplay(b);
             b.AppendLine("[Widget events UTC]\r\n" + Diagnostics.Events());
             return b.ToString();
         }
@@ -111,23 +149,35 @@ namespace GlassMonitor
                 if (int.TryParse(build as string, out version)) b.AppendLine("Windows build=" + version);
             }
             catch (Exception ex) { b.AppendLine("System metadata unavailable " + ex.HResult.ToString("X8")); }
-            b.AppendLine(DriverSummary());
+            try { b.AppendLine(DriverSummary()); }
+            catch (Exception ex) { b.AppendLine("Driver status unavailable 0x" + UiLanguage.ErrorCode(ex).ToString("X8")); }
             b.AppendLine("[SensorHost]");
+            bool ready = false;
             try
             {
                 if (enabled)
                 {
                     var frame = new SensorReader().CollectLive();
+                    ready = frame.State == LinkState.Ready;
                     b.AppendLine("Live channel=" + frame.State);
                     if (frame.Entries.Length > 0)
                         b.AppendLine("Sample age ms=" + Number((DateTime.UtcNow - frame.Entries[0].Reading.TimestampUtc).TotalMilliseconds));
                     foreach (var item in frame.Entries)
                     {
                         string key = item.Metric.ToString();
-                        if (item.Metric == Metric.FanSpeed && BoardSlots.Header(item.Instance) != 0)
-                            key += " " + BoardSlots.Label(BoardSlots.Header(item.Instance));
+                        if (item.Metric == Metric.FanSpeed)
+                        {
+                            int slot = BoardSlots.Header(item.Instance);
+                            key += slot == 0 ? " unsupported header" :
+                                " " + BoardSlots.Label(slot) + " " + BoardSource(item.Instance) + " slot=" + slot;
+                        }
                         AddReading(b, key, item.Reading, DateTime.UtcNow);
                     }
+                    if (!ready)
+                        b.AppendLine(zh ? "增强通道未就绪，无法据此判断风扇是否存在。" :
+                            "Host channel not ready. Fan availability is unknown.");
+                    else if (!Array.Exists(frame.Entries, e => e.Metric == Metric.FanSpeed && e.Reading.Valid))
+                        b.AppendLine("Board fans: no valid RPM in live frame. Check next-sample diagnostics.");
                     if (frame.State == LinkState.Ready)
                         foreach (Metric metric in new[] { Metric.CpuTemperature, Metric.CpuPower, Metric.CpuVoltage })
                         {
@@ -137,9 +187,17 @@ namespace GlassMonitor
                             if (valid > 1) b.AppendLine(metric + " multiple sources: ambiguous");
                         }
                 }
-                var host = File.Exists(HostInstallation.Image) ?
-                    System.Reflection.AssemblyName.GetAssemblyName(HostInstallation.Image).Version : null;
-                b.AppendLine("Installed=" + (host == null ? "not detected" : host.ToString()));
+            }
+            catch (Exception ex) { b.AppendLine("Live channel unavailable 0x" + UiLanguage.ErrorCode(ex).ToString("X8")); }
+            // A failed version or task probe must never prevent a raw diagnostic request.
+            var host = HostDiagnostics.ReadVersion(HostInstallation.Image, b, zh);
+            if (enabled)
+            {
+                HostDiagnostics.TaskResult(b, zh);
+                if (!ready) HostDiagnostics.IntegrityHistory(b, zh);
+            }
+            try
+            {
                 if (!enabled) b.AppendLine(zh ? "增强采集关闭，未请求原始数据。" : "Enhanced Sensors off. No raw data requested.");
                 else if (host != null && host < new Version(0, 4, 5, 0))
                     b.AppendLine(zh ? "旧版采集器不支持原始诊断，请更新增强组件。" : "Older host. Update Enhanced Sensors for raw data.");
@@ -153,6 +211,11 @@ namespace GlassMonitor
                     {
                         b.AppendLine(zh ? "下一轮采样。来源 | 名称 | 原始值 | 筛选结果。candidate 为候选，published 为已发布。" :
                             "Next sample. Source | name | raw value | filter. Candidates may not be published.");
+                        if (!data.StartsWith("[Fan diagnostics v2]", StringComparison.Ordinal))
+                            b.AppendLine(zh ? "采集器未提供新版风扇诊断。请运行新版安装程序并同意更新增强采集器。" :
+                                "No detailed fan diagnostics from this host. Run the new installer and accept the host update.");
+                        else b.AppendLine(zh ? "diagnostic only 仅供诊断，not mapped 为用途未确认，raw 为单位未确认。未提供读数不代表没有风扇。" :
+                            "Diagnostic-only values stay off the widget. Not mapped means no confirmed role. Raw means unit unknown.");
                         b.Append(data);
                     }
                 }

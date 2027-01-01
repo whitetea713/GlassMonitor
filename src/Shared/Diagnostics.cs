@@ -32,7 +32,7 @@ namespace GlassMonitor
 
         // Names from WMI and vendor tools can include arbitrary user-entered text.
         static readonly Regex Label = new Regex(
-            @"\A(?:CPU Package|Package|Core \((?:Tctl/Tdie|Tdie|SVI2 TFN)\)|CPU (?:P-|E-)?Core(?: #?\d{1,2})?(?: VID)?|Core #?\d{1,2}(?: VID)?|CPU Cores|Core Max|CPU Core Voltage|CPU VCore|VCore|Core VID|VID|VRM Input Voltage|GPU Core(?: Voltage)?|(?:CPU|SYS|System|Case|CHA|Chassis|AIO|W|GPU)?[ _-]?(?:Fan|OPT|Pump)\+?(?: Speed)?(?:[ _-]?#?\d{1,2})?(?: \(RPM\))?|Voltage #\d{1,2})(?: \(mV\))?\z",
+            @"\A(?:CPU Package|Package|Core \((?:Tctl/Tdie|Tdie|SVI2 TFN)\)|CPU (?:P-|E-)?Core(?: #?\d{1,2})?(?: VID)?|Core #?\d{1,2}(?: VID)?|CPU Cores|Core Max|CPU Core Voltage|CPU VCore|VCore|Core VID|VID|VRM Input Voltage|GPU|GPU Core(?: Voltage)?|(?:CPU|SYS|System|Case|CHA|Chassis|AIO|W|GPU)?[ _-]?(?:Fan|OPT|Pump)\+?(?: Speed)?(?:[ _-]?#?\d{1,2})?(?: \(RPM\))?|Voltage #\d{1,2})(?: \(mV\))?\z",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         public static string SafeName(string value)
         {
@@ -40,27 +40,63 @@ namespace GlassMonitor
         }
 
         [ThreadStatic] static StringBuilder capture;
+        [ThreadStatic] static StringBuilder summary;
+        [ThreadStatic] static bool captureFull, summaryFull;
         public static bool Active { get { return capture != null; } }
-        public static void Begin() { capture = new StringBuilder(); }
-        public static void Note(string text)
+        public static void Begin()
         {
-            if (capture == null || capture.Length >= 24000) return;
-            capture.AppendLine(text);
-            if (capture.Length >= 24000) capture.AppendLine("[truncated]");
+            captureFull = summaryFull = false;
+            capture = new StringBuilder();
+            summary = new StringBuilder().AppendLine("[Fan diagnostics v2]");
         }
+
+        // Keep source summaries even if a machine exposes hundreds of raw sensors.
+        static void Line(StringBuilder target, string text, int limit)
+        {
+            if (target == null || (target == capture ? captureFull : summaryFull)) return;
+            if (text.Length + 2 > limit - target.Length)
+            {
+                target.AppendLine("[truncated]");
+                if (target == capture) captureFull = true;
+                else summaryFull = true;
+                return;
+            }
+            target.AppendLine(text);
+        }
+        public static void Summary(string text) { Line(summary, text, 4000); }
+        public static void Note(string text) { Line(capture, text, 24000); }
 
         public static void Raw(string origin, string name, double value, string unit, string reason)
         {
-            if (!Active || capture.Length >= 24000) return;
+            if (!Active || captureFull) return;
             Note(origin + " | " + SafeName(name) + " | " + value.ToString("G9", CultureInfo.InvariantCulture) +
                 " " + unit + " | " + reason);
         }
 
+        // A Fan sensor is distinct from a PWM/Control value. Only trace what the
+        // current provider update already exposed. Never supply these values to the live frame.
+        public static void ObservedFan(string source, int index, string name, double? value, bool fresh)
+        {
+            if (!Active) return;
+            double rpm = value ?? double.NaN;
+            string reason = !value.HasValue ? "missing" : !fresh ? "no fresh sample" :
+                !(rpm >= 0 && rpm < 30000) ? "invalid" : "candidate";
+            Raw(source + ".Fan." + index.ToString(CultureInfo.InvariantCulture), name, rpm, "rpm",
+                reason + "; diagnostic only");
+        }
+
         public static string Finish()
         {
-            var result = capture;
-            capture = null;
-            return result.ToString() + "[Host events UTC]\r\n" + Events();
+            var result = summary.Append(capture.ToString());
+            capture = summary = null;
+            result.AppendLine("[Host events UTC]").Append(Events());
+            // 32 KiB mapping minus the v1 header. The channel uses ASCII.
+            if (result.Length > 32768 - 16)
+            {
+                result.Length = 32768 - 32;
+                result.Append("\r\n[truncated]");
+            }
+            return result.ToString();
         }
     }
 

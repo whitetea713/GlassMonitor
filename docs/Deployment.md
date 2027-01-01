@@ -1,6 +1,6 @@
-﻿# 0.4.5 · Windows x64 统一发行包
+﻿# 0.5.0 · Windows x64
 
-卡片、用户安装器、增强安装器和采集器均为 0.4.5。旧采集器仍支持原监控协议。要导出增强传感器原始数据，退出卡片并运行 GlassMonitor-Setup.exe，同意更新增强组件并确认一次 UAC。
+卡片、用户安装器、增强工具和采集器的产品版本为 0.5.0。Windows 文件版本 0.5.0.0 高于 v0.4.5 和两次 v0.4.6 Preview。可从以上版本直接更新。若已安装的采集器早于 Preview 2，导出完整风扇明细前请同意更新增强组件并确认 UAC。实时协议保持 v1，旧版 0.4.5 采集器仍可返回原有诊断。
 
 在 Windows x64 仓库根目录运行以下命令。完整打包需要 .NET Framework 4.8 和系统 PowerShell，首次下载锁定的 NuGet 依赖及 Inno Setup 编译器。
 
@@ -8,7 +8,7 @@
     .\tests\Package.ps1 -Release <本次构建的release目录>
     .\tests\UserSetup.ps1 -Stage <包含release目录的本次构建目录>
 
-v0.4.5 构建输出 ZIP 和 SHA256SUMS.txt。独立下载的 GlassMonitor-Setup.exe 是从已校验的 ZIP 原样提取的 Install.exe，安装和更新共用它。原校验文件仅覆盖 ZIP，独立 EXE 的 SHA-256 见[本版发行说明](https://github.com/whitetea713/GlassMonitor/releases/tag/v0.4.5)。后续正式版需保持同名 EXE，发布后验证首页的固定链接与 ZIP 内 Install.exe 哈希一致。-BasicOnly 只用于离线开发。正式包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
+发布 release 下的 GlassMonitor-Setup.exe、便携 ZIP、SHA256SUMS.txt。EXE 与 ZIP 内 Install.exe 字节相同。正式版标记为 Latest，手动工作流需同步更新标签和两个文件的 SHA-256。邀请测试时，在 preview 分支更新[测试页](Preview.md)，以 Pre-release 发布，保留现有 Latest。-BasicOnly 只用于离线开发。发行包未签名，用户应检查来源和 SHA-256。卡片在调用相邻安装工具前检查内嵌哈希。校验不替代签名。
 
 ## 入口与权限
 
@@ -33,6 +33,10 @@ v0.4.5 构建输出 ZIP 和 SHA256SUMS.txt。独立下载的 GlassMonitor-Setup.
 第一条只验证策略和内存中的 Windows 任务定义。第二条会使用真实 CPU 提供器和共享内存，普通权限子进程代替任务调度。仅在没有其他增强采集进程时运行。测试只会结束各自创建的测试子进程。
 
 要验收真实任务，请先在独立 Windows 测试账户确认允许创建临时任务和受保护目录。运行 packaging\Build.ps1 -PrepareAcceptance 只编译，不自动提权。显式运行同次构建 test 目录下的 DeploymentAcceptance.exe 才会请求一次 UAC。测试使用 GlassMonitor.TestHost.v1.<SID> 前缀，只操作本次创建的测试任务，验证运行、停止后恢复以及客户端退出，再尝试移除。测试和正式包共用会话级数据通道，请勿同时启动。测试期间如强制终止提权测试程序或断电，应核对测试目录与任务是否残留。此测试工具不随 ZIP 发行。
+
+### v0.5.0 本机验证
+
+已核对独立安装包与 ZIP 内安装器一致，验证中英文提示、隔离安装、覆盖更新和卸载。独立的便携测试覆盖双显卡切换、菜单输入、诊断导出和动画回放。隔离安装使用专用名称和目录，未操作生产采集任务。本轮未在全新 Windows 上复测 UAC、驱动安装和硬件组合。
 
 ### v0.4.2 本机验证
 

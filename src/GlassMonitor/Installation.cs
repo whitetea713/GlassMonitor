@@ -95,8 +95,8 @@ namespace GlassMonitor
             {
                 if (!MatchesSetup(tool))
                 {
-                    if (LocalizedDialog.Show(UiLanguage.Text("缺少匹配的安装文件。请完整解压同一版本。打开官方下载页？",
-                        "Matching setup files are missing. Extract the full release. Open the official download page?"), "Glass Monitor", true))
+                    if (LocalizedDialog.Show(UiLanguage.Text("缺少匹配的安装文件。请重新运行安装程序或完整解压便携包。打开正式版下载页？",
+                        "Matching setup files are missing. Run the installer again or extract the entire portable ZIP. Open the latest release page?"), "Glass Monitor", true))
                         Visit(Releases);
                     return;
                 }
@@ -116,21 +116,24 @@ namespace GlassMonitor
                     // Wait on a worker, so the UI keeps sampling during the wizard and UAC.
                     ThreadPool.QueueUserWorkItem(delegate
                     {
-                        bool done = false;
-                        try { using (child) { child.WaitForExit(); done = child.ExitCode == 0; } }
-                        catch (Exception error) { Trace.WriteLine(error.Message); }
+                        int exitCode = -1;
+                        try { using (child) { child.WaitForExit(); exitCode = child.ExitCode; } }
+                        catch (Exception error) { Diagnostics.Fault("setup-wait", error); Trace.WriteLine(error.Message); }
                         if (Dispatcher.HasShutdownStarted) return;
                         Dispatcher.BeginInvoke(new Action(delegate
                         {
                             installing = false;
                             if (!IsLoaded) return;
-                            if (done && portable && File.Exists(InstalledApp))
+                            // Other exit codes include user cancellation or a message already shown by setup.
+                            if (HostDiagnostics.IsPolicyBlock(exitCode) || HostDiagnostics.IsSignatureError(exitCode))
+                                SetupFailure(exitCode);
+                            if (exitCode == 0 && portable && File.Exists(InstalledApp))
                             {
                                 SwitchToInstalled = true;
                                 Close();
                                 return;
                             }
-                            if (done && !portable && HostInstallation.Available())
+                            if (exitCode == 0 && !portable && HostInstallation.Available())
                             {
                                 DriverNotice(Driver());
                                 SetEnhanced(true);
@@ -144,8 +147,22 @@ namespace GlassMonitor
             catch (Exception e)
             {
                 installing = false;
-                LocalizedDialog.Show(UiLanguage.Error(UiLanguage.Text("无法启动安装程序。", "Could not launch setup."), e));
+                int code = UiLanguage.ErrorCode(e);
+                if (code != unchecked((int)0x800704C7)) SetupFailure(code); // User cancelled.
             }
+        }
+
+        static void SetupFailure(int code)
+        {
+            Diagnostics.Fault("setup code=0x" + code.ToString("X8"));
+            string message = HostDiagnostics.IsPolicyBlock(code) ?
+                UiLanguage.Text("Windows 策略阻止了安装。", "Windows policy blocked setup.") :
+                HostDiagnostics.IsSignatureError(code) ?
+                UiLanguage.Text("Windows 无法验证安装文件的签名。", "Windows could not verify a setup file's signature.") :
+                UiLanguage.Text("无法启动安装程序。", "Could not launch setup.");
+            LocalizedDialog.Show(message + " (0x" + code.ToString("X8") + ")" + UiLanguage.Text(
+                "\n\n仍可使用基础模式。按住 Shift 右键单击小组件可导出诊断报告。",
+                "\n\nBasic mode is still available. Shift+right-click the widget to export diagnostics."));
         }
     }
 }

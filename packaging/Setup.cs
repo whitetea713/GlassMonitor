@@ -9,9 +9,9 @@ using Host = GlassMonitor.HostInstallation;
 
 [assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
 [assembly: AssemblyTitle("Glass Monitor · Enhanced Setup")]
-[assembly: AssemblyVersion("0.4.5.0")]
-[assembly: AssemblyFileVersion("0.4.5.0")]
-[assembly: AssemblyInformationalVersion("0.4.5")]
+[assembly: AssemblyVersion("0.5.0.0")]
+[assembly: AssemblyFileVersion("0.5.0.0")]
+[assembly: AssemblyInformationalVersion("0.5.0")]
 
 namespace GlassMonitor
 {
@@ -35,6 +35,15 @@ namespace GlassMonitor
                 "Enhanced Sensors removed. The widget will use basic mode the next time it starts.")
                 : UiLanguage.Text("已启用。请重新打开本目录中的 GlassMonitor.exe。再次运行此工具可移除增强采集。",
                 "Enhanced Sensors installed. Reopen GlassMonitor.exe in this folder. Run this tool again to remove the sensor host.");
+        }
+
+        // Advisory only. Deployment.Update independently validates the protected installation.
+        static bool OlderHost()
+        {
+            if (!File.Exists(Host.Image)) return false;
+            var info = FileVersionInfo.GetVersionInfo(Host.Image);
+            var version = new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart);
+            return version > new Version(0, 0, 0, 0) && version < Assembly.GetExecutingAssembly().GetName().Version;
         }
 
         [STAThread]
@@ -68,11 +77,10 @@ namespace GlassMonitor
 
                 if (enable) UiLanguage.Select(args[1]);
                 else UiLanguage.Load(Path.Combine(UiLanguage.SettingsDirectory(), "Glass.ini"));
+                if (update && (!OlderHost() || !Host.Available())) return 0;
                 bool present = Deployment.HasInstallation();
                 if (enable && Host.Available()) return 0;
                 if (uninstall && !present) return 0;
-                if (update && (!Host.Available() || AssemblyName.GetAssemblyName(Host.Image).Version >=
-                    Assembly.GetExecutingAssembly().GetName().Version)) return 0;
                 bool remove = uninstall || (args.Length == 0 && present);
                 string action = update ? "--update" : remove ? "--remove" : present ? "--repair" : "--install";
                 string prompt = update ? UiLanguage.Text("同时更新已安装的增强采集器？需一次管理员授权。取消会保留原采集器。",
@@ -81,7 +89,8 @@ namespace GlassMonitor
                     "Remove the shared sensor host and task for this account? Other portable copies will lose enhanced readings. No cancels uninstall. Drivers are kept.") :
                     action == "--repair" ? UiLanguage.Text("增强组件不完整或任务不可用。验证后移除并重新安装？需要当前账户授权，不修改驱动。",
                     "The sensor host is incomplete or unavailable. Validate, remove and reinstall it with this account? Drivers will be left alone.") : Prompt(remove);
-                if (!LocalizedDialog.Show(prompt, Title, true)) return enable || uninstall ? 1 : 0;
+                // Inno waits in a separate process. Let users recover a covered update prompt.
+                if (!LocalizedDialog.Show(prompt, Title, true, showInTaskbar: update)) return enable || uninstall ? 1 : 0;
                 if (update || remove)
                     for (int i = 0; i < 15 && File.Exists(Host.Image); i++)
                     {
@@ -112,7 +121,14 @@ namespace GlassMonitor
             {
                 var win32 = e as Win32Exception;
                 if (win32 != null && win32.NativeErrorCode == 1223) return 1;
-                string message = e is UnauthorizedAccessException
+                int code = UiLanguage.ErrorCode(e);
+                string message = code == unchecked((int)0x800711C7) || code == unchecked((int)0x800704EC)
+                    ? UiLanguage.Text("Windows 策略阻止了增强组件操作。可继续使用基础模式，按住 Shift 右键点击卡片导出诊断报告。请勿关闭系统防护。",
+                        "Windows policy blocked an Enhanced Sensors operation. Use basic mode and Shift+right-click the widget to export diagnostics. Keep Windows protections enabled.")
+                    : code == unchecked((int)0x80070241) || code == unchecked((int)0xC0000428)
+                    ? UiLanguage.Text("Windows 无法验证文件签名。请核对下载来源和 SHA-256，保留系统防护。基础模式仍可使用。",
+                        "Windows could not verify a file signature. Check the source and SHA-256. Keep Windows protections enabled. Basic mode remains available.")
+                    : e is UnauthorizedAccessException
                     ? UiLanguage.Text("访问被拒绝。请检查当前账户的管理员权限。", "Access denied. Check this account's administrator permissions.")
                     : e is IOException
                     ? UiLanguage.Text("无法访问安装文件。请退出卡片并稍后重试。", "Could not access the installation files. Quit Glass Monitor and try again.")

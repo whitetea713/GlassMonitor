@@ -1,11 +1,20 @@
 ﻿using System;
-using System.Windows;
-using System.Windows.Media;
 using System.Runtime.InteropServices;
 
 namespace GlassMonitor
 {
-    internal partial class Glass : Window
+    internal sealed class ProcessorInfo
+    {
+        public int group, lp, core = -1, level = -1;
+        public string tag = "";
+
+        public string Root()
+        {
+            return @"\Processor Information(" + group + "," + lp + @")\";
+        }
+    }
+
+    internal static class CpuTopology
     {
         [DllImport("kernel32.dll")]
         static extern bool GetSystemCpuSetInformation([Out] byte[] data, int capacity, out int size, IntPtr process, uint flags);
@@ -14,53 +23,23 @@ namespace GlassMonitor
         [DllImport("kernel32.dll")]
         static extern ushort GetActiveProcessorGroupCount();
         [DllImport("kernel32.dll")]
-        static extern uint GetActiveProcessorCount(ushort group);
-        class ThreadBar
-        {
-            public int group, lp, core = -1, level = -1;
-            public string tag = "";
-            public string Kind
-            {
-                get
-                {
-                    if (tag == "P") return UiLanguage.Text("性能核 · P-Core", "Performance core · P-Core");
-                    if (tag == "E") return UiLanguage.Text("能效核 · E-Core", "Efficiency core · E-Core");
-                    if (tag.Length > 0) return UiLanguage.Text("系统能效类 ", "Efficiency class ") + level;
-                    return level < 0 ? UiLanguage.Text("未识别", "Unknown core type") : UiLanguage.Text("统一类型", "Uniform core type");
-                }
-            }
-            public double load = double.NaN;
-            public Rect box;
-            public bool first;
-            public RectangleGeometry fill;
-            public string Id(int index)
-            {
-                return (multipleGroups ? group + ":" : "") + (index < 0 ? "—" : index.ToString());
-            }
-
-            public string Root()
-            {
-                return @"\Processor Information(" + group + "," + lp + @")\";
-            }
-        }
-
-        static bool multipleGroups;
-        ThreadBar[] bars = new ThreadBar[0];
+        internal static extern uint GetActiveProcessorCount(ushort group);
         static int Key(int group, int index)
         {
             return group * 64 + index;
         }
 
-        static ThreadBar[] Inventory()
+        internal static ProcessorInfo[] Inventory(out bool multipleGroups)
         {
-            var items = new System.Collections.Generic.Dictionary<int, ThreadBar>();
+            multipleGroups = false;
+            var items = new System.Collections.Generic.Dictionary<int, ProcessorInfo>();
             try
             {
                 int n = GetActiveProcessorGroupCount();
                 multipleGroups = n > 1;
                 for (ushort g = 0; g < n; g++)
                     for (int j = 0; j < GetActiveProcessorCount(g); j++)
-                        items.Add(Key(g, j), new ThreadBar { group = g, lp = j });
+                        items.Add(Key(g, j), new ProcessorInfo { group = g, lp = j });
             }
             catch
             {
@@ -68,7 +47,7 @@ namespace GlassMonitor
 
             if (items.Count == 0)
                 for (int j = 0; j < Environment.ProcessorCount; j++)
-                    items[j] = new ThreadBar
+                    items[j] = new ProcessorInfo
                     {
                         lp = j
                     };
@@ -171,12 +150,12 @@ namespace GlassMonitor
                 }
             }
 
-            var result = new System.Collections.Generic.List<ThreadBar>(items.Values).ToArray();
+            var result = new System.Collections.Generic.List<ProcessorInfo>(items.Values).ToArray();
             Arrange(result, agree);
             return result;
         }
 
-        static void Arrange(ThreadBar[] rows, bool reliable)
+        internal static void Arrange(ProcessorInfo[] rows, bool reliable)
         {
             var classes = new System.Collections.Generic.SortedSet<int>();
             foreach (var b in rows)
@@ -202,7 +181,7 @@ namespace GlassMonitor
                 }
             }
 
-            Array.Sort(rows, delegate (ThreadBar a, ThreadBar b)
+            Array.Sort(rows, delegate (ProcessorInfo a, ProcessorInfo b)
             {
                 int d = b.level.CompareTo(a.level);
                 if (d == 0)

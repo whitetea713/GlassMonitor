@@ -6,13 +6,15 @@ I like the desktop widgets on macOS, so I made one for my Windows PC. When the f
 
 **[Download Glass Monitor for Windows x64](https://github.com/whitetea713/GlassMonitor/releases/latest/download/GlassMonitor-Setup.exe)** · About 3.3 MB · Requires .NET Framework 4.8
 
-Run `GlassMonitor-Setup.exe` to install or update. If you're updating, right-click the widget and choose **Quit Glass Monitor** first. Setup keeps your preferences. The installer is unsigned, so Windows may show an unknown publisher warning. [Verify the download](docs/Getting-started.en.md#verify)
+Run `GlassMonitor-Setup.exe` to install or update. When updating, let setup close and reopen the widget when prompted. Your preferences are preserved. The installer is unsigned, so Windows may show an unknown publisher warning. [Verify the download](docs/Getting-started.en.md#verify)
 
 ![The same sample CPU, GPU, memory and fan readings in the monochrome desktop widget on the left and in color on hover on the right.](docs/images/desktop.png)
 
 *The widget stays monochrome until you hover. Both views show the same sample readings with Enhanced Sensors on.*
 
 My favorite part is the row of bars under CPU. Overall usage is only **28%** in the picture, yet the third bar in the P group is nearly full. Each bar represents one logical processor. Hover over it to see its usage and which physical core it belongs to.
+
+**[v0.5.0](CHANGELOG.md)** brings the tip of the CPU graph and the bars below it into sync. GPU and language choices now open inside the same menu.
 
 ## Make it yours
 

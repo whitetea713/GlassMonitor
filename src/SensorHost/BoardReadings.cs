@@ -6,6 +6,9 @@ namespace GlassMonitor
 {
     internal enum BoardOrigin { Library, Shared, Vendor }
 
+    // Report-only labels. These never contain a hardware ID, WMI path or user-supplied text.
+    internal enum BoardProbe { Unknown, Motherboard, SuperIO, EmbeddedController, Other, SharedLhm, SharedOhm, Asus }
+
     // Per chip and per update. A single bad voltage or stopped fan is not a bus failure.
     internal struct ChipSample
     {
@@ -74,6 +77,37 @@ namespace GlassMonitor
 
         internal static bool IsCore(string name) { return Identify(name, true) == 0; }
 
+        internal static string ProbeName(BoardProbe probe)
+        {
+            switch (probe)
+            {
+                case BoardProbe.Motherboard: return "Board.LHM.Motherboard";
+                case BoardProbe.SuperIO: return "Board.LHM.SuperIO";
+                case BoardProbe.EmbeddedController: return "Board.LHM.EmbeddedController";
+                case BoardProbe.Other: return "Board.LHM.Other";
+                case BoardProbe.SharedLhm: return "Board.Shared.LHM";
+                case BoardProbe.SharedOhm: return "Board.Shared.OHM";
+                case BoardProbe.Asus: return "Board.Vendor.aaHM";
+                default: return "Board";
+            }
+        }
+
+        internal static void FanSummary(BoardProbe probe, int fans, int filtered = 0, int errors = 0, int missing = 0)
+        {
+            if (!Diagnostics.Active) return;
+            bool vendor = probe == BoardProbe.Asus;
+            string result = fans > 0 ? "" : errors + missing > 0 ? " (partial scan)" :
+                vendor ? " (no fan-like labels)" : " (no fan sensors exposed)";
+            Diagnostics.Summary(ProbeName(probe) + (vendor ? " fan-like=" : " fans=") + fans +
+                " filtered=" + filtered + " errors=" + errors + " missing=" + missing + result);
+        }
+
+        internal static bool FanLike(string name)
+        {
+            return name != null && (name.IndexOf("fan", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("pump", StringComparison.OrdinalIgnoreCase) >= 0 || Identify(name, false) > 0);
+        }
+
         static int Identify(string name, bool voltage)
         {
             if (string.IsNullOrWhiteSpace(name) || name.Length > 96) return -1;
@@ -98,18 +132,25 @@ namespace GlassMonitor
         }
 
         // One winner per logical header. Never deduplicate by matching speeds.
-        public void Add(BoardOrigin origin, string path, string name, bool voltage, double value)
+        public void Add(BoardOrigin origin, string path, string name, bool voltage, double value,
+            BoardProbe probe = BoardProbe.Unknown, int index = -1)
         {
             if (string.IsNullOrEmpty(path)) { Diagnostics.Note("Board: missing identifier"); return; }
             if (Diagnostics.Active)
             {
                 bool mv = origin == BoardOrigin.Vendor && voltage && name != null && name.EndsWith(" (mV)", StringComparison.OrdinalIgnoreCase);
                 int mapped = Identify(mv ? name.Substring(0, name.Length - 5) : name, voltage);
-                if (origin != BoardOrigin.Vendor || mapped >= 0 || voltage || (name != null &&
-                    (name.IndexOf("fan", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("pump", StringComparison.OrdinalIgnoreCase) >= 0)))
-                    Diagnostics.Raw("Board." + origin, name, value, mv ? "mV" : voltage ? "V" :
-                        origin == BoardOrigin.Vendor && mapped < 0 ? "raw" : "rpm",
-                        mapped < 0 ? "not mapped" : "candidate slot=" + mapped);
+                if (origin != BoardOrigin.Vendor || voltage || FanLike(name))
+                {
+                    string tag = probe == BoardProbe.Unknown ? "Board." + origin : ProbeName(probe);
+                    string reason = mapped < 0 ? "not mapped" :
+                        double.IsNaN(value) ? "missing or stale; rejected" :
+                        voltage && origin == BoardOrigin.Vendor && !mv ? "unconfirmed voltage unit; rejected" :
+                        (voltage ? !BoardSlots.ValidCore(mv ? value / 1000 : value) : !(value >= 0 && value < 30000)) ?
+                        "out of range; rejected" : "candidate slot=" + mapped;
+                    Diagnostics.Raw(tag + (index < 0 ? "" : "." + index), name, value,
+                        mv ? "mV" : voltage ? "V" : origin == BoardOrigin.Vendor && mapped < 0 ? "raw" : "rpm", reason);
+                }
             }
             if (voltage && origin == BoardOrigin.Vendor)
             {
@@ -122,15 +163,20 @@ namespace GlassMonitor
             if (slot < 0) return;
             if (voltage ? !BoardSlots.ValidCore(value) : !(value >= 0 && value < 30000))
             {
-                Diagnostics.Note("Board: invalid or unavailable; rejected");
                 if (voltage && origin == BoardOrigin.Library) RejectedCore = true;
                 return;
             }
             Sample[] sources;
             if (!slots.TryGetValue(slot, out sources)) slots.Add(slot, sources = new Sample[3]);
             var old = sources[(int)origin];
-            if (old != null && old.Path != path) { Diagnostics.Note("Board: conflicting paths; ambiguous"); old.Ambiguous = true; return; }
-            if (old == null) sources[(int)origin] = new Sample { Name = name, Path = path, Value = value };
+            if (old != null)
+            {
+                if (Diagnostics.Active) Diagnostics.Note("Board: " + origin + " slot=" + slot +
+                    (old.Path == path ? " duplicate ignored" : " conflicting paths; ambiguous"));
+                if (old.Path != path) old.Ambiguous = true;
+                return;
+            }
+            sources[(int)origin] = new Sample { Name = name, Path = path, Value = value };
         }
 
         public void Append(List<SensorEntry> entries, DateTime utc, bool trace)
@@ -151,7 +197,15 @@ namespace GlassMonitor
                     ushort instance = (ushort)(volts ? BoardSlots.Vcore + i : i * BoardSlots.Stride + pair.Key);
                     entries.Add(new SensorEntry(volts ? Metric.CpuVoltage : Metric.FanSpeed, instance,
                         new Reading(sample.Value, volts ? Unit.Volts : Unit.Rpm, Source.SensorHost, utc)));
-                    if (Diagnostics.Active) Diagnostics.Note("Board selected: " + (BoardOrigin)i + " slot=" + pair.Key);
+                    if (Diagnostics.Active)
+                    {
+                        Diagnostics.Note("Board selected: " + (BoardOrigin)i + " slot=" + pair.Key);
+                        if (pair.Key >= 400 && sample.Value == 0)
+                            Diagnostics.Note("Board: pump 0 rpm published; widget requires prior positive RPM");
+                        for (int j = i + 1; j < pair.Value.Length; j++)
+                            if (pair.Value[j] != null && !pair.Value[j].Ambiguous)
+                                Diagnostics.Note("Board: " + (BoardOrigin)j + " slot=" + pair.Key + " lower priority");
+                    }
                     if (trace) Console.WriteLine("{0} | {1} | {2} | {3} | slot={4}", (BoardOrigin)i,
                         sample.Path, sample.Name, sample.Value, instance);
                     break;

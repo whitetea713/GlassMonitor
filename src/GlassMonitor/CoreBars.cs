@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Controls;
@@ -9,9 +9,83 @@ namespace GlassMonitor
     internal partial class Glass : Window
     {
         const double rowY = 48.5, barH = 18;
+        ThreadBar[] bars;
+
+        // Only geometry follows the load transition. Tooltips read WidgetState directly.
+        sealed class ThreadBar
+        {
+            public readonly ProcessorInfo info;
+            public readonly int index;
+            readonly bool multipleGroups;
+            public Rect box;
+            public bool first;
+            public RectangleGeometry fill;
+            LoadMotion motion;
+            public bool HasTarget { get; private set; }
+
+            public ThreadBar(ProcessorInfo info, int index, bool multipleGroups)
+            {
+                this.info = info;
+                this.index = index;
+                this.multipleGroups = multipleGroups;
+            }
+
+            public string Kind
+            {
+                get
+                {
+                    if (info.tag == "P") return UiLanguage.Text("性能核 · P-Core", "Performance core · P-Core");
+                    if (info.tag == "E") return UiLanguage.Text("能效核 · E-Core", "Efficiency core · E-Core");
+                    if (info.tag.Length > 0) return UiLanguage.Text("系统能效类 ", "Efficiency class ") + info.level;
+                    return info.level < 0 ? UiLanguage.Text("未识别", "Unknown core type") : UiLanguage.Text("统一类型", "Uniform core type");
+                }
+            }
+
+            public string Id(int index)
+            {
+                return (multipleGroups ? info.group + ":" : "") + (index < 0 ? "—" : index.ToString());
+            }
+
+            public bool SetTarget(double value, double now, bool animate)
+            {
+                if (double.IsNaN(value))
+                {
+                    motion = default(LoadMotion);
+                    HasTarget = false;
+                    return false;
+                }
+                motion.Aim(value, now, animate && HasTarget);
+                HasTarget = true;
+                return DrawHeight();
+            }
+
+            public bool Advance(double now)
+            {
+                if (!motion.Moving) return false;
+                motion.Advance(now);
+                return DrawHeight();
+            }
+
+            bool DrawHeight()
+            {
+                double h = motion.Position * box.Height / 100;
+                if (fill.Rect.Height != h)
+                    fill.Rect = new Rect(box.X, box.Bottom - h, box.Width, h);
+                return motion.Moving;
+            }
+        }
+
+        void PrepareBars(ProcessorInfo[] processors, bool multipleGroups)
+        {
+            bars = new ThreadBar[processors.Length];
+            for (int i = 0; i < processors.Length; i++)
+                bars[i] = new ThreadBar(processors[i], i, multipleGroups);
+            PlaceBars();
+        }
+
         static bool Siblings(ThreadBar a, ThreadBar b)
         {
-            return a.core >= 0 && a.group == b.group && a.core == b.core;
+            return a.info.core >= 0 && a.info.group == b.info.group && a.info.core == b.info.core;
         }
 
         void PlaceBars()
@@ -39,10 +113,10 @@ namespace GlassMonitor
             {
                 var b = bars[i];
                 var prev = i == start ? null : bars[i - 1];
-                b.first = prev == null || prev.level != b.level;
+                b.first = prev == null || prev.info.level != b.info.level;
                 if (b.first)
                 {
-                    gap[i] = (prev == null ? 0 : rows > 1 ? 4 : 10) + (b.tag == "" || rows > 2 ? 0 : b.tag.Length == 1 ? 11 : 7 * b.tag.Length + 4);
+                    gap[i] = (prev == null ? 0 : rows > 1 ? 4 : 10) + (b.info.tag == "" || rows > 2 ? 0 : b.info.tag.Length == 1 ? 11 : 7 * b.info.tag.Length + 4);
                     groupSpace += gap[i];
                 }
                 else
@@ -53,7 +127,7 @@ namespace GlassMonitor
                 }
 
                 reserved += gap[i];
-                units += b.tag == "P" ? 1.2 : 1;
+                units += b.info.tag == "P" ? 1.2 : 1;
             }
 
             double between = reserved - groupSpace;
@@ -64,45 +138,13 @@ namespace GlassMonitor
             {
                 var b = bars[i];
                 x += gap[i] * (b.first ? groupFactor : factor);
-                double w = baseWidth * (b.tag == "P" ? 1.2 : 1);
+                double w = baseWidth * (b.info.tag == "P" ? 1.2 : 1);
                 b.box = new Rect(x, y, w, height);
                 x += w;
                 bool paired = i > start && Siblings(b, bars[i - 1]) || i + 1 < end && Siblings(b, bars[i + 1]);
                 double r = Math.Min(height * .32, Math.Min(paired ? 1.15 : 1.8, w * .32));
                 b.fill = new RectangleGeometry(new Rect(b.box.Left, b.box.Bottom, w, 0), r, r);
             }
-        }
-
-        void Sample(ThreadBar b, double n)
-        {
-            if (double.IsNaN(n) || double.IsInfinity(n))
-            {
-                b.load = double.NaN;
-                return;
-            }
-
-            double value = Math.Min(100, Math.Max(0, n));
-            double h = value * b.box.Height / 100;
-            var next = new Rect(b.box.X, b.box.Bottom - h, b.box.Width, h);
-            if (!SystemParameters.ClientAreaAnimation || double.IsNaN(b.load) || Math.Abs(value - b.load) * b.box.Height < 65)
-            {
-                b.fill.BeginAnimation(RectangleGeometry.RectProperty, null);
-                b.fill.Rect = next;
-            }
-            else
-            {
-                var anim = new System.Windows.Media.Animation.RectAnimation(b.fill.Rect, next, TimeSpan.FromMilliseconds(value > b.load ? 95 : 155));
-                // Limit background animation work on high-refresh displays.
-                if (!hover && !inMenu)
-                    System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(anim, 60);
-                anim.EasingFunction = new System.Windows.Media.Animation.QuadraticEase
-                {
-                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
-                };
-                b.fill.BeginAnimation(RectangleGeometry.RectProperty, anim);
-            }
-
-            b.load = value;
         }
 
         void Activity()
@@ -113,16 +155,16 @@ namespace GlassMonitor
             var rim = new Pen(B("7FDCF2FF"), .7);
             foreach (var b in bars)
             {
-                if (b.first && b.tag.Length > 0 && b.box.Width > 1 && b.box.Height >= 8)
+                if (b.first && b.info.tag.Length > 0 && b.box.Width > 1 && b.box.Height >= 8)
                 {
-                    double labelWidth = b.tag.Length == 1 ? 11 : 7 * b.tag.Length + 4;
-                    if (b.box.Left - labelWidth >= 15.9 && (b == bars[0] || b.box.Left - labelWidth <= 16.1 || b.box.Left - labelWidth >= bars[Array.IndexOf(bars, b) - 1].box.Right))
-                        T(b.tag, b.box.Left - 4, b.box.Top + (b.box.Height >= 12 ? 2.2 : -1.2), b.box.Height >= 12 ? 9.5 : 7.5, label, true, 1);
+                    double labelWidth = b.info.tag.Length == 1 ? 11 : 7 * b.info.tag.Length + 4;
+                    if (b.box.Left - labelWidth >= 15.9 && (b == bars[0] || b.box.Left - labelWidth <= 16.1 || b.box.Left - labelWidth >= bars[b.index - 1].box.Right))
+                        T(b.info.tag, b.box.Left - 4, b.box.Top + (b.box.Height >= 12 ? 2.2 : -1.2), b.box.Height >= 12 ? 9.5 : 7.5, label, true, 1);
                 }
 
                 bool focus = b == targetBar;
                 d.DrawRoundedRectangle(focus ? highlight : track, focus ? rim : null, b.box, b.fill.RadiusX, b.fill.RadiusY);
-                if (!double.IsNaN(b.load))
+                if (b.HasTarget)
                     d.DrawGeometry(fill, null, b.fill);
             }
         }
@@ -149,8 +191,9 @@ namespace GlassMonitor
             if (targetBar == null)
                 return;
             var b = targetBar;
-            tipLine.Text = UiLanguage.Text("物理核心 ", "Physical core ") + b.Id(b.core) + UiLanguage.Text("    ·    逻辑处理器 ", "    ·    Logical processor ") + b.Id(b.lp);
-            tipDetail.Text = b.Kind + "     " + (double.IsNaN(b.load) ? UiLanguage.Text("采样中", "Sampling…") : F(b.load, "0.0") + "%");
+            tipLine.Text = UiLanguage.Text("物理核心 ", "Physical core ") + b.Id(b.info.core) + UiLanguage.Text("    ·    逻辑处理器 ", "    ·    Logical processor ") + b.Id(b.info.lp);
+            double load = state.ProcessorLoad(b.index);
+            tipDetail.Text = b.Kind + "     " + (double.IsNaN(load) ? UiLanguage.Text("采样中", "Sampling…") : F(load, "0.0") + "%");
         }
 
         void LocateBar(Point p)

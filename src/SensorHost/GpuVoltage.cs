@@ -38,17 +38,40 @@ namespace GlassMonitor
 
         int Selected(bool desktop)
         {
-            if (!desktop) { Diagnostics.Note("GPU voltage skipped: desktop policy not met"); return -1; }
-            if (DateTime.UtcNow < retry) { Diagnostics.Note("GPU voltage: error backoff"); return -1; }
+            if (!desktop) { Diagnostics.Summary("GPU.LHM skipped: desktop policy not met"); return -1; }
+            if (DateTime.UtcNow < retry) { Diagnostics.Summary("GPU.LHM skipped: error backoff"); return -1; }
             if (DateTime.UtcNow >= rescan)
             {
                 target = Single(Adapter.All());
                 rescan = DateTime.UtcNow.AddSeconds(20);
             }
-            if (target == null) { Diagnostics.Note("GPU voltage: no unique eligible adapter"); return -1; }
-            if (target.Power() != 1) { Diagnostics.Note("GPU voltage: not active or unknown"); return -1; }
+            if (target == null) { Diagnostics.Summary("GPU.LHM skipped: no unique eligible adapter"); return -1; }
+            if (target.Power() != 1) { Diagnostics.Summary("GPU.LHM skipped: adapter inactive or power state unknown"); return -1; }
             int key = target.PciKey();
-            return key >= 0 && Wanted(key) ? key : -1;
+            if (key < 0) { Diagnostics.Summary("GPU.LHM skipped: no device key"); return -1; }
+            if (!Wanted(key)) { Diagnostics.Summary("GPU.LHM skipped: no active client request"); return -1; }
+            return key;
+        }
+
+        // The already-selected device is updated once per normal tick. A missing
+        // fan in this group says nothing about platform-controlled cooling.
+        static void DescribeFans(IHardware gpu, bool reset)
+        {
+            try
+            {
+                string source = gpu.HardwareType == HardwareType.GpuNvidia ? "GPU.LHM.NVIDIA" : "GPU.LHM.AMD";
+                int fans = 0, controls = 0;
+                foreach (var sensor in gpu.Sensors)
+                {
+                    if (sensor.SensorType == SensorType.Control) { controls++; continue; }
+                    if (sensor.SensorType != SensorType.Fan) continue;
+                    fans++;
+                    Diagnostics.ObservedFan(source, sensor.Index, sensor.Name, sensor.Value, reset && sensor.Min.HasValue);
+                }
+                Diagnostics.Summary(source + " fans=" + fans + " controlsExcluded=" + controls +
+                    (fans == 0 ? " no fan sensors exposed" : " diagnostic only"));
+            }
+            catch (Exception e) { Diagnostics.Fault("gpu-fan-diagnostic", e); }
         }
 
         // Run after CPU acquisition. Enabling the GPU group without LHM's CPU
@@ -65,13 +88,19 @@ namespace GlassMonitor
                     computer.IsGpuEnabled = false;
                     active = -1;
                 }
-                if (!stable) { Diagnostics.Note(key < 0 ? "GPU voltage: no active request" : "GPU voltage: warming up"); return; }
-                if (!GpuAccess.Current().Desktop || target.Power() != 1 || !Wanted(key)) return;
+                if (!stable)
+                {
+                    if (key >= 0) Diagnostics.Summary("GPU.LHM skipped: warming up");
+                    return;
+                }
+                if (!GpuAccess.Current().Desktop || target.Power() != 1 || !Wanted(key))
+                { Diagnostics.Summary("GPU.LHM skipped: power state or request changed"); return; }
                 if (!computer.IsGpuEnabled)
                 {
                     target = Single(Adapter.All());
                     if (target == null || target.PciKey() != key || target.Power() != 1 ||
-                        !GpuAccess.Current().Desktop || !Wanted(key)) return;
+                        !GpuAccess.Current().Desktop || !Wanted(key))
+                    { Diagnostics.Summary("GPU.LHM skipped: device or eligibility changed"); return; }
                     computer.IsCpuEnabled = false;
                     try { computer.IsGpuEnabled = true; }
                     finally
@@ -86,12 +115,24 @@ namespace GlassMonitor
                 foreach (var h in computer.Hardware)
                 {
                     if (h.HardwareType != HardwareType.GpuNvidia && h.HardwareType != HardwareType.GpuAmd) continue;
-                    if (gpu != null || (h.HardwareType == HardwareType.GpuNvidia) != (target.Vendor == 1)) return;
+                    if (gpu != null || (h.HardwareType == HardwareType.GpuNvidia) != (target.Vendor == 1))
+                    { Diagnostics.Summary("GPU.LHM skipped: ambiguous adapter"); return; }
                     gpu = h;
                 }
-                if (gpu == null || target.Power() != 1 || !Wanted(key)) return;
-                foreach (var s in gpu.Sensors) if (s.SensorType == SensorType.Voltage) s.ResetMin();
+                if (gpu == null) { Diagnostics.Summary("GPU.LHM skipped: no matching hardware"); return; }
+                if (target.Power() != 1 || !Wanted(key))
+                { Diagnostics.Summary("GPU.LHM skipped: no longer active or selected"); return; }
+                bool capture = Diagnostics.Active, reset = true;
+                foreach (var s in gpu.Sensors)
+                {
+                    if (s.SensorType == SensorType.Voltage) s.ResetMin();
+                    // Reset only a private in-memory minimum. A retained Value is not a new sample.
+                    else if (capture && s.SensorType == SensorType.Fan)
+                        try { s.ResetMin(); }
+                        catch (Exception e) { reset = false; Diagnostics.Fault("gpu-fan-freshness", e); }
+                }
                 gpu.Update();
+                if (capture) DescribeFans(gpu, reset);
                 ISensor voltage = null;
                 foreach (var s in gpu.Sensors)
                 {
@@ -111,6 +152,7 @@ namespace GlassMonitor
             }
             catch (Exception e)
             {
+                Diagnostics.Summary("GPU.LHM provider error; see host events");
                 Diagnostics.Fault("gpu-voltage", e);
                 previous = -1;
                 retry = DateTime.UtcNow.AddSeconds(30);

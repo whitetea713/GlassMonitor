@@ -56,9 +56,17 @@ namespace GlassMonitor
         public static string Sleeping { get { return Text("休眠", "Sleeping"); } }
         public static string Sensors { get { return Text("增强采集", "Enhanced Sensors"); } }
 
+        public static int ErrorCode(Exception e)
+        {
+            var win32 = e as System.ComponentModel.Win32Exception;
+            if (win32 != null && win32.NativeErrorCode > 0 && win32.NativeErrorCode <= 65535)
+                return unchecked((int)0x80070000) | win32.NativeErrorCode;
+            return win32 != null && win32.NativeErrorCode < 0 ? win32.NativeErrorCode : e.HResult;
+        }
+
         public static string Error(string context, Exception e)
         {
-            return context + "\n\n" + Text("错误代码", "Error code") + " 0x" + e.HResult.ToString("X8");
+            return context + "\n\n" + Text("错误代码", "Error code") + " 0x" + ErrorCode(e).ToString("X8");
         }
     }
 }

@@ -20,7 +20,7 @@ class LocalizationTest
         return System.Text.RegularExpressions.Regex.IsMatch(value, @"[\u4e00-\u9fff]");
     }
 
-    static void Dialog(Assembly app, string title, string text, bool zh, bool confirm)
+    static void Dialog(Assembly app, string title, string text, bool zh, bool confirm, bool taskbar = false)
     {
         var show = app.GetType("GlassMonitor.LocalizedDialog", true).GetMethod("Show", Static);
         bool inspected = false;
@@ -34,14 +34,14 @@ class LocalizationTest
                 var first = form.Controls[0];
                 var label = (Label)first.Controls[0];
                 var cancel = (Button)form.CancelButton;
-                inspected = label.Text == text && label.Bottom <= first.Height &&
+                inspected = form.ShowInTaskbar == taskbar && label.Text == text && label.Bottom <= first.Height &&
                     cancel.Text == (confirm ? (zh ? "否" : "No") : (zh ? "确定" : "OK")) &&
                     form.AcceptButton == form.CancelButton && cancel.Visible &&
                     (!confirm || first.Controls[1].Controls[0].Text == (zh ? "是" : "Yes"));
                 cancel.PerformClick();
             };
             timer.Start();
-            bool accepted = (bool)show.Invoke(null, new object[] { text, title, confirm });
+            bool accepted = (bool)show.Invoke(null, new object[] { text, title, confirm, taskbar });
             Check(inspected && !accepted, "Dialog language and safe default");
         }
     }
@@ -90,6 +90,7 @@ class LocalizationTest
                             string success = (string)setup.GetMethod("Success", Static).Invoke(null, arg);
                             Check(Chinese(prompt) == zh && Chinese(success) == zh, "Setup language");
                             Dialog(app, title, prompt, zh, true);
+                            Dialog(app, title, prompt, zh, true, true);
                         }
                     }
                 }

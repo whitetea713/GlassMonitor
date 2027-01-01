@@ -6,7 +6,7 @@ namespace GlassMonitor
     // Native message-box buttons follow Windows, even after a manual language change.
     internal static class LocalizedDialog
     {
-        public static bool Show(string text, string title = "Glass Monitor", bool confirm = false)
+        public static bool Show(string text, string title = "Glass Monitor", bool confirm = false, bool showInTaskbar = false)
         {
             using (var form = new Form())
             {
@@ -14,7 +14,8 @@ namespace GlassMonitor
                 form.Font = SystemFonts.MessageBoxFont;
                 form.FormBorderStyle = FormBorderStyle.FixedDialog;
                 form.StartPosition = FormStartPosition.CenterScreen;
-                form.MinimizeBox = form.MaximizeBox = form.ShowInTaskbar = false;
+                form.MinimizeBox = form.MaximizeBox = false;
+                form.ShowInTaskbar = showInTaskbar;
                 form.AutoSize = true;
                 form.AutoSizeMode = AutoSizeMode.GrowAndShrink;
                 var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Padding = new Padding(14) };

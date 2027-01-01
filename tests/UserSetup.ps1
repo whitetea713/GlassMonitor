@@ -17,7 +17,7 @@ function Invoke-TestInstaller([string]$file, [string]$language) {
 try {
     Invoke-TestInstaller $setup en
     $entry = Get-ItemProperty $key
-    if ($entry.DisplayVersion -ne '0.4.5' -or $entry.UninstallString -ne ('"'+$dir+'\unins000.exe"')) {throw 'Uninstall registration'}
+    if ($entry.DisplayVersion -ne '0.5.0' -or $entry.UninstallString -ne ('"'+$dir+'\unins000.exe"')) {throw 'Uninstall registration'}
     if (!(Test-Path $link) -or (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath -ne "$dir\GlassMonitor.exe") {throw 'Start shortcut'}
     if (Test-Path "$dir\portable.flag") {throw 'Installed portable flag'}
     foreach ($f in Get-ChildItem "$stage\Installed" -Recurse -File) {
@@ -30,7 +30,8 @@ try {
     Set-Content "$prefs\other.txt" 'untouched'
     Set-ItemProperty $run -Name 'GlassMonitor.Acceptance' -Value ('"'+$dir+'\GlassMonitor.exe"')
     Invoke-TestInstaller $setup zh
-    if ((Get-Content "$prefs\Glass.ini.language") -ne 'en' -or !(Test-Path $link)) {throw 'Update lost settings'}
+    if ((Get-Content "$prefs\Glass.ini.language") -ne 'en' -or !(Test-Path $link) -or
+        (Get-ItemProperty $run).'GlassMonitor.Acceptance' -ne ('"'+$dir+'\GlassMonitor.exe"')) {throw 'Update lost settings or startup'}
     'PASS reinstall over existing installation with preferences'
 } finally {
     if ((Test-Path $key) -and (Test-Path "$dir\unins000.exe")) {

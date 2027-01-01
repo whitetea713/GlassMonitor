@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Interop;
@@ -18,10 +18,7 @@ namespace GlassMonitor
         [DllImport("user32")]
         static extern int SetWindowLong(IntPtr w, int n, int v);
         IntPtr hw;
-        double[] cpu = new double[60], graphics = new double[60];
-        double ram, ramMax, vram, vramMax;
-        string temp = "", power = "";
-        int samples;
+        readonly WidgetState state = new WidgetState();
         bool locked;
         public Glass()
         {
@@ -37,13 +34,14 @@ namespace GlassMonitor
             Opacity = .61;
             Home();
             UiLanguage.Load(pref);
-            bars = Inventory();
-            PlaceBars();
+            bool multipleGroups;
+            var processors = CpuTopology.Inventory(out multipleGroups);
+            system = new SystemCollector(multipleGroups);
+            PrepareBars(processors, multipleGroups);
             BindBars();
             LoadSettings();
             enhanced = EnhancedClient.Open(ModePreference());
-            cpu[59] = graphics[59] = -1;
-            string[] roots = Array.ConvertAll(bars, bar => bar.Root());
+            string[] roots = Array.ConvertAll(processors, processor => processor.Root());
             ThreadPool.QueueUserWorkItem(delegate { system.Initialize(roots); });
             PollAdapters();
             MouseEnter += delegate
@@ -140,9 +138,14 @@ namespace GlassMonitor
             {
                 SyncLayer();
             };
+            IsVisibleChanged += delegate
+            {
+                if (!IsVisible) UpdateMotion(false);
+            };
             Closed += delegate
             {
                 timer.Stop();
+                StopMotion();
                 if (enhanced != null) enhanced.Dispose();
                 CloseGpu();
                 system.Dispose();
@@ -171,18 +174,11 @@ namespace GlassMonitor
             SensorSnapshot frame = null;
             if (enhanced != null)
             {
-                var now = DateTime.UtcNow;
-                frame = enhanced.Collect(now);
-                now = DateTime.UtcNow;
+                frame = enhanced.Collect(DateTime.UtcNow);
                 if (link != frame.State && (frame.State != LinkState.Ready || link != LinkState.Initializing))
                     Diagnostics.Fault("link " + link + " -> " + frame.State);
                 link = frame.State;
                 if (inMenu) UpdateMode();
-                cpuT = F(EnhancedValue(frame, Metric.CpuTemperature, Unit.Celsius, now), "0");
-                cpuW = F(EnhancedValue(frame, Metric.CpuPower, Unit.Watts, now), "0");
-                cpuVoltage = EnhancedValue(frame, Metric.CpuVoltage, Unit.Volts, now);
-                if (double.IsNaN(cpuVoltage))
-                    cpuVoltage = BoardSlots.Voltage(frame, Metric.CpuVoltage, -1, now);
             }
             return frame;
         }
@@ -192,22 +188,21 @@ namespace GlassMonitor
             DateTime utc = DateTime.UtcNow;
             var sample = system.Collect(utc);
             var frame = CollectEnhanced();
-            Array.Copy(cpu, 1, cpu, 0, 59);
-            Array.Copy(graphics, 1, graphics, 0, 59);
-            cpu[59] = sample.Cpu.Valid ? sample.Cpu.Value : -1;
-            ramMax = sample.MemoryTotal.Valid ? sample.MemoryTotal.Value : 0;
-            ram = sample.MemoryUsed.Value;
-            cpuGHz = sample.Clock.Value;
-            for (int i = 0; i < bars.Length; i++)
-                Sample(bars[i], sample.Processors == null ? double.NaN : sample.Processors[i].Value);
-            BarText();
-            Video(DateTime.UtcNow, frame);
-            Fit();
+            ApplySnapshot(new MonitorSnapshot(sample, current, frame, DateTime.UtcNow),
+                IsVisible && SystemParameters.ClientAreaAnimation);
             PollAdapters();
-            samples = Math.Min(60, samples + 1);
             // The menu freezes hover transitions, not the telemetry.
             if (inMenu) InvalidateVisual();
             else Tone();
+        }
+
+        // This path also accepts recorded snapshots without polling any device.
+        void ApplySnapshot(MonitorSnapshot snapshot, bool animate)
+        {
+            state.Apply(snapshot);
+            BarText();
+            Fit();
+            UpdateMotion(animate, true);
         }
 
         [DllImport("user32")]
@@ -249,25 +244,15 @@ namespace GlassMonitor
             if (enhanced != null) enhanced.Dispose();
             enhanced = next;
             link = LinkState.Initializing;
-            cpuT = cpuW = "—";
-            cpuVoltage = gpuVoltage = double.NaN;
-            boardFans.Clear();
-            fansShown.RemoveAll(fan => fan != gpuFan);
             if (enhanced != null)
                 enhanced.SelectGpu(current == null ? -1 : current.VoltageKey);
             var frame = CollectEnhanced();
-            Video(DateTime.UtcNow, frame);
+            state.RefreshSensors(current, frame, DateTime.UtcNow);
             Fit();
+            UpdateMotion(IsVisible && SystemParameters.ClientAreaAnimation);
             InvalidateVisual();
         }
 
-        static double EnhancedValue(SensorSnapshot frame, Metric metric, Unit unit, DateTime now)
-        {
-            var missing = new Reading(double.NaN, unit, Source.Windows, now);
-            return CpuSource.Resolve(frame, metric, missing, now).Value;
-        }
-
-        string cpuT = "—", cpuW = "—";
         [DllImport("user32")]
         static extern IntPtr WindowFromPoint(XY pt);
         void Tone()

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Reflection;
 using System.Security.Principal;
@@ -80,9 +80,46 @@ class Smoke
         Check(clicks == 0 && item.IsChecked == before, "Unexpected menu action");
     }
 
+    static void FinishPage(Window window)
+    {
+        // Advance just the menu clock. The widget sampler runs independently.
+        var type = window.GetType();
+        var paint = type.GetMethod("PaintMenu", Members);
+        double time = (double)type.GetProperty("MotionTime", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null, null);
+        paint.Invoke(window, new object[]{time + .4});
+        paint.Invoke(window, new object[]{time + .8});
+        window.UpdateLayout();
+    }
+
+    static void CheckPageButton(Button button)
+    {
+        int count = 0;
+        RoutedEventHandler clicked = delegate { count++; };
+        button.Click += clicked;
+        foreach (MouseButton b in new[] { MouseButton.Right, MouseButton.Middle, MouseButton.XButton1, MouseButton.XButton2 })
+        foreach (bool down in new[] { true, false })
+            button.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, b)
+                { RoutedEvent = down ? Mouse.MouseDownEvent : Mouse.MouseUpEvent });
+        button.Click -= clicked;
+        Check(count == 0, "Secondary actions should only accept a left click");
+    }
+
     static void ClosePopup(ContextMenu menu)
     {
-        menu.IsOpen = false;
+        var popup = (HwndSource)PresentationSource.FromVisual(menu);
+        var escape = new KeyEventArgs(Keyboard.PrimaryDevice, popup, Environment.TickCount, Key.Escape)
+            { RoutedEvent = Keyboard.PreviewKeyDownEvent };
+        menu.RaiseEvent(escape);
+        Check(escape.Handled && !menu.IsOpen && !menu.IsKeyboardFocusWithin &&
+            Mouse.Captured != menu, "Exit should release input before the fade");
+        if (SystemParameters.ClientAreaAnimation && SystemParameters.MenuAnimation)
+        {
+            var plane = (Border)menu.Template.FindName("plane", menu);
+            Check(!popup.IsDisposed && popup == PresentationSource.FromVisual(menu) &&
+                plane.Background != null && plane.Opacity == 1 &&
+                (GetWindowLong(popup.Handle, -20) & 0x08000020) == 0x08000020,
+                "Exit must retain the original popup plane without blocking clicks");
+        }
         var wait = new DispatcherFrame();
         menu.Dispatcher.BeginInvoke(new Action(delegate { wait.Continue = false; }), DispatcherPriority.ApplicationIdle);
         Dispatcher.PushFrame(wait);
@@ -95,6 +132,19 @@ class Smoke
             { RoutedEvent = UIElement.MouseRightButtonUpEvent });
         Check(menu.IsOpen, "Right click on widget should open menu");
         menu.UpdateLayout();
+        var plate = (Grid)menu.Template.FindName("plate", menu);
+        var plane = (Border)menu.Template.FindName("plane", menu);
+        Check(!plane.IsHitTestVisible, "Animation overlay must not capture input");
+        if (plane.Background != null)
+        {
+            var brush = (System.Windows.Media.ImageBrush)plane.Background;
+            var image = (System.Windows.Media.Imaging.BitmapSource)brush.ImageSource;
+            var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(menu);
+            Check(plate.Opacity == 0 && image.IsFrozen &&
+                image.PixelWidth == Math.Round(plate.ActualWidth * dpi.DpiScaleX) &&
+                image.PixelHeight == Math.Round(plate.ActualHeight * dpi.DpiScaleY),
+                "Menu should animate a single frozen image at popup DPI");
+        }
         int count = 0;
         var export = (MenuItem)menu.Items[7];
         Check(menu.Items.Count == 10 && menu.Items[2] is Separator && menu.Items[8] is Separator &&
@@ -111,31 +161,32 @@ class Smoke
         Check(count == 7, "Expected seven main menu actions");
         Check(!window.Topmost && !((MenuItem)menu.Items[1]).IsChecked, "Pin should default off");
         Pin(window, menu, true);
+        Check(plane.Background == null && plate.Opacity == 1, "First toggle should reveal live controls");
         var gpu = (MenuItem)menu.Items[4];
-        if (gpu.IsVisible && gpu.HasItems)
+        var language = (MenuItem)menu.Items[6];
+        Check(!gpu.HasItems && !language.HasItems, "Page entries must never spawn native submenus");
+        var gpuRows = (StackPanel)Field(window, "gpuChoices");
+        var languages = (StackPanel)Field(window, "languageChoices");
+        Check(languages.Children.Count == 3, "Language choices");
+        foreach (var parent in new[] { gpu, language })
         {
-            gpu.IsSubmenuOpen = true;
-            foreach (object entry in gpu.Items)
-            {
-                var item = entry as MenuItem;
-                if (item == null) continue;
-                CheckButtons(item);
-                count++;
-            }
-            Check(gpu.IsSubmenuOpen, "Right click closed GPU submenu");
+            if (!parent.IsVisible) continue;
+            int id = parent == gpu ? 4 : 6;
+            parent.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FinishPage(window);
+            Check((int)Field(window, "pageId") == id && !(bool)Field(window, "menuTicking"),
+                "Single-frame page did not settle");
+            var list = parent == gpu ? gpuRows : languages;
+            foreach (var row in list.Children)
+                if (row is Button) { CheckPageButton((Button)row); count++; }
             var escape = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu),
                 Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
             menu.RaiseEvent(escape);
-            Check(escape.Handled && menu.IsOpen && !gpu.IsSubmenuOpen, "Escape should close submenu only");
+            FinishPage(window);
+            Check(escape.Handled && menu.IsOpen && (int)Field(window, "pageId") == 0, "Esc from page");
+            Check(parent.IsKeyboardFocusWithin && parent.IsHighlighted &&
+                !((MenuItem)menu.Items[0]).IsHighlighted, "Restore page entry focus without highlighting Lock");
         }
-        var language = (MenuItem)menu.Items[6];
-        Check(language.Items.Count == 3, "Language choices");
-        language.IsSubmenuOpen = true;
-        foreach (MenuItem choice in language.Items) { CheckButtons(choice); count++; }
-        var back = new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(menu),
-            Environment.TickCount, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-        menu.RaiseEvent(back);
-        Check(back.Handled && menu.IsOpen && !language.IsSubmenuOpen, "Escape from language menu");
 
         var type = window.GetType();
         var target = type.GetField("targetBar", Members);
@@ -144,21 +195,23 @@ class Smoke
         double originalWidth = menu.Width;
         foreach (int index in new[] { 2, 1, 0 })
         {
-            language.IsSubmenuOpen = true;
-            var item = (MenuItem)language.Items[index];
-            item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            language.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            FinishPage(window);
+            var item = (Button)languages.Children[index];
+            item.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            FinishPage(window);
             menu.UpdateLayout();
-            Check(menu.IsOpen && !language.IsSubmenuOpen && item.Icon != null, "Language menu selection");
+            Check(menu.IsOpen && (int)Field(window, "pageId") == 0 && item.Tag != null, "Language menu selection");
             Check(File.ReadAllText(file) == (string)item.CommandParameter, "Language not persisted");
             if (index == 0) break;
             bool en = index == 2;
             Check((string)((MenuItem)menu.Items[1]).Header == (en ? "Always on Top" : "始终置顶"), "Pin translation");
             Check((string)export.Header == (en ? "Export Diagnostics…" : "导出诊断报告…"), "Export translation");
-            Check((string)language.Header == (en ? "Language" : "语言") && menu.Width == (en ? 258 : 206), "Menu translation");
+            Check(((TextBlock)((DockPanel)language.Header).Children[1]).Text == (en ? "Language" : "语言") && menu.Width == (en ? 258 : 206), "Menu translation");
             Check(((TextBlock)Field(window, "modeStatus")).Text == (en ? "Basic mode" : "基础模式"), "Sensor status translation");
-            if (gpu.HasItems)
+            if (gpuRows.Children.Count > 0)
             {
-                var lines = (StackPanel)((MenuItem)gpu.Items[0]).Header;
+                var lines = (StackPanel)((Button)gpuRows.Children[0]).Content;
                 Check(((TextBlock)lines.Children[0]).Text == (en ? "Automatic" : "自动选择"), "Stale GPU choices");
             }
             target.SetValue(window, bar);
@@ -171,6 +224,14 @@ class Smoke
         Pin(window, menu, false);
         Check(menu.IsOpen, "Right click closed menu");
         ClosePopup(menu);
+        Check(!(bool)Field(window, "inMenu") && Mouse.Captured != menu, "Closed popup kept input");
+        var curtain = (Window)Field(window, "menuLayer");
+        if (curtain != null && curtain.IsVisible)
+        {
+            var handle = new WindowInteropHelper(curtain).Handle;
+            Check(!curtain.IsHitTestVisible && (GetWindowLong(handle, -20) & 0x08000020) == 0x08000020,
+                "Exit animation must be click-through and non-activating");
+        }
         var show = type.GetMethod("ShowMenu", Members);
         show.Invoke(window, new object[]{true});
         menu.UpdateLayout();
@@ -183,6 +244,9 @@ class Smoke
         string widget = (string)type.GetMethod("WidgetSnapshot", Members).Invoke(window, null);
         var build = type.GetMethod("BuildReport", BindingFlags.Static | BindingFlags.NonPublic);
         string basic = (string)build.Invoke(null, new object[]{widget, false, false});
+        Check(basic.Contains("0.5.0 (0.5.0.0)") && !basic.Contains("CodeIntegrity") &&
+              !basic.Contains("LastTaskResult="), "Basic diagnostics should skip host and policy probes");
+        Check(basic.Contains("[Fan display]") && !basic.Contains("[Fan diagnostics v2]"), "No host capture in basic mode");
         Check(basic.Contains("Enhanced Sensors off") && !basic.Contains(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)) &&
               !basic.Contains("S-1-5-") && !basic.Contains("_luid_") && !basic.Contains("PCI\\"), "Basic report privacy");
         Console.WriteLine("PASS menu input on {0} items + Shift diagnostics and basic export", count);
@@ -227,18 +291,23 @@ class Smoke
             timer.Stop();
             try
             {
-                double cpu = ((double[])Field(window, "cpu"))[59];
-                double gpu = ((double[])Field(window, "graphics"))[59];
-                double ram = (double)Field(window, "ram");
-                double vram = (double)Field(window, "vramMax");
+                var display = Field(window, "state");
+                var model = display.GetType();
+                Func<string, double> metric = name => (double)model.GetProperty(name).GetValue(display, null);
+                double cpu = ((System.Collections.Generic.IList<double>)Field(display, "Cpu"))[59];
+                double gpu = ((System.Collections.Generic.IList<double>)Field(display, "Graphics"))[59];
+                double ram = metric("Ram"), vram = metric("VramMax");
+                double ghz = metric("GpuGHz"), heat = metric("GpuTemperature"), watts = metric("GpuPower");
                 var bars = (Array)Field(window, "bars");
                 int valid = 0;
-                foreach (var bar in bars) if ((double)Field(bar, "load") >= 0) valid++;
+                var processor = model.GetMethod("ProcessorLoad");
+                for (int i = 0; i < bars.Length; i++)
+                    if ((double)processor.Invoke(display, new object[] { i }) >= 0) valid++;
                 Console.WriteLine("CPU={0:F1}% GHz={1:F2}  LP={2}/{3}  RAM={4:F1} GiB  GPU={5:F1}%  GPU memory limit={6:F2} GiB",
-                                  cpu, Field(window, "cpuGHz"), valid, bars.Length, ram, gpu, vram);
+                                  cpu, metric("CpuGHz"), valid, bars.Length, ram, gpu, vram);
                 Console.WriteLine("GPU clock={0} GHz temperature={1} power={2} fans={3}",
-                    Field(window, "gpuGHz"), Field(window, "temp"), Field(window, "power"),
-                    ((System.Collections.IList)Field(window, "fansShown")).Count);
+                    ghz, heat, watts,
+                    ((System.Collections.IList)Field(display, "Fans")).Count);
                 if (cycling)
                 {
                     var devices = (Array)Field(window, "devices");
@@ -256,22 +325,21 @@ class Smoke
                     {
                         Check(devices.GetValue(indexToCheck) == frame && chosen == (string)Field(card, "Id"), "manual selection");
                         if (integrated || state != 1)
-                            Check(Field(frame, "details") == null && double.IsNaN((double)Field(window, "gpuGHz")) &&
-                                (string)Field(window, "temp") == "" && (string)Field(window, "power") == "", "leaked GPU details");
+                            Check(Field(frame, "details") == null && double.IsNaN(ghz) &&
+                                double.IsNaN(heat) && double.IsNaN(watts), "leaked GPU details");
                         if (state > 1) Check(gpu < 0 && vram == 0, "sleeping device data");
                     }
                     else Check(chosen == "", "auto selection");
                     if (indexToCheck < devices.Length)
                     {
                         if (indexToCheck < 0) type.GetMethod("BuildMenu", Members).Invoke(window, null);
-                        var controls = (ContextMenu)Field(window, "controls");
                         type.GetMethod("GpuHeader", Members).Invoke(window, null);
-                        var parent = (MenuItem)controls.Items[4];
-                        Check(parent.Items.Count == devices.Length + 2 && parent.Items[1] is Separator, "GPU submenu");
+                        var rows = ((StackPanel)Field(window, "gpuChoices")).Children;
+                        Check(rows.Count == devices.Length + 2 && rows[1] is Border, "GPU page");
                         int next = indexToCheck + 1;
-                        var choice = (MenuItem)parent.Items[next == devices.Length ? 0 : next + 2];
-                        choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                        Check(choice.Icon != null, "Selected GPU check");
+                        var choice = (Button)rows[next == devices.Length ? 0 : next + 2];
+                        choice.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        Check(choice.Tag != null, "Selected GPU check");
                         Check((string)Field(window, "chosen") == (string)choice.CommandParameter, "GPU choice applied");
                         indexToCheck++;
                         timer.Interval = TimeSpan.FromSeconds(4);
@@ -281,15 +349,15 @@ class Smoke
                 }
                 if (args.Length > 0 && args[0] == "Nvml")
                 {
-                    Check((double)Field(window, "gpuGHz") > 0 && (string)Field(window, "temp") != "" &&
-                          (string)Field(window, "power") != "", "Expected live NVIDIA readings");
-                    var fans = (System.Collections.IList)Field(window, "fansShown");
+                    Check(ghz > 0 && !double.IsNaN(heat) &&
+                          !double.IsNaN(watts), "Expected live NVIDIA readings");
+                    var fans = (System.Collections.IList)Field(display, "Fans");
                     if (fans.Count > 0)
                         Console.WriteLine("Fan group RPM={0}", fans[0].GetType().GetProperty("speed").GetValue(fans[0], null));
                 }
                 if (args.Length > 0 && args[0] == "Passive")
-                    Check(gpu >= 0 && vram > 0 && double.IsNaN((double)Field(window, "gpuGHz")) &&
-                          (string)Field(window, "temp") == "" && (string)Field(window, "power") == "",
+                    Check(gpu >= 0 && vram > 0 && double.IsNaN(ghz) &&
+                          double.IsNaN(heat) && double.IsNaN(watts),
                           "Expected Windows fallback without NVML");
                 if (File.Exists(Path.Combine(folder, "sample.bin")))
                 {
@@ -297,7 +365,7 @@ class Smoke
                     var utc = new DateTime(BitConverter.ToInt64(bytes,16), DateTimeKind.Utc);
                     var protocol = assembly.GetType("GlassMonitor.SensorProtocol", true);
                     var frame = protocol.GetMethod("Decode").Invoke(null, new object[]{bytes,false,utc});
-                    var method = type.GetMethod("UpdateFans", Members);
+                    var method = model.GetMethod("UpdateFans", Members);
                     var details = Field(Field(window, "current"), "details");
                     // Align the separately sampled GPU fan with the recorded board clock.
                     if (details != null)
@@ -307,10 +375,10 @@ class Smoke
                     }
                     for (int i = 0; i < 6; i++)
                     {
-                        method.Invoke(window, new object[]{frame,utc,details});
+                        method.Invoke(display, new object[]{frame,utc,details});
                         type.GetMethod("Fit", Members).Invoke(window,null);
                     }
-                    var fans = (System.Collections.IList)Field(window, "fansShown");
+                    var fans = (System.Collections.IList)Field(display, "Fans");
                     var seen = new System.Collections.Generic.HashSet<string>();
                     foreach (var fan in fans)
                     {
@@ -321,6 +389,13 @@ class Smoke
                     }
                     Check(seen.Contains("CPU") && seen.Contains("CASE") && !seen.Contains("AIO"), "Unused pump header hidden");
                     Check((int)Field(window,"fanRows") == (fans.Count+2)/3, "Dynamic fan rows");
+                    var snap = type.GetMethod("WidgetSnapshot", Members);
+                    string hiddenPump = (string)snap.Invoke(window, null);
+                    Check(hiddenPump.Contains("AIO 0 rpm | Board.Vendor | hidden: unconfirmed pump header"),
+                        "Explain hidden pump");
+                    if (Field(Field(window, "current"), "details") != null)
+                        Check(hiddenPump.Contains("NVML fan count code=") && hiddenPump.Contains("driver expected speed"),
+                            "NVML fan diagnostics in widget snapshot");
                     var entries = (Array)Field(frame, "Entries");
                     object pump = null;
                     foreach (var e in entries)
@@ -331,14 +406,18 @@ class Smoke
                     var one = Array.CreateInstance(pump.GetType(),1);
                     one.SetValue(Activator.CreateInstance(pump.GetType(),Field(pump,"Metric"),Field(pump,"Instance"),active),0);
                     var running = Activator.CreateInstance(frame.GetType(),Field(frame,"State"),one);
-                    method.Invoke(window, new object[]{running,utc,details});
+                    method.Invoke(display, new object[]{running,utc,details});
                     Check(fans.Count == seen.Count+1,"Running pump missing");
-                    method.Invoke(window, new object[]{frame,utc,details});
+                    method.Invoke(display, new object[]{frame,utc,details});
                     Check(fans.Count == seen.Count+1 && (double)fans[fans.Count-1].GetType().GetProperty("speed").GetValue(fans[fans.Count-1],null)==0, "Stopped pump should stay visible");
-                    method.Invoke(window, new object[]{frame,utc.AddSeconds(6),null});
+                    string stopped = (string)snap.Invoke(window, null);
+                    Check(stopped.Contains("AIO 0 rpm | SensorHost") && !stopped.Contains("AIO 0 rpm | Board.Vendor | hidden"),
+                        "Known pump stopped without being hidden");
+                    Console.WriteLine("PASS fan report distinguishes hidden and stopped pumps");
+                    method.Invoke(display, new object[]{frame,utc.AddSeconds(6),null});
                     Check(fans.Count <= 1, "Expired board fans not removed");
                 }
-                Check(cpu >= 0 && cpu <= 100 && ram > 0 && (int)Field(window, "samples") > 2, "No CPU/RAM readings");
+                Check(cpu >= 0 && cpu <= 100 && ram > 0 && (int)model.GetProperty("Samples").GetValue(display, null) > 2, "No CPU/RAM readings");
                 Check(valid > 0, "Missing per-processor PDH counters");
                 if (gpu < 0 || vram <= 0) Console.WriteLine("GPU data unavailable. Check device and Windows GPU counters.");
                 Check((string)Field(window, "pref") == Path.Combine(folder, "Glass.ini"), "Unexpected settings location");
@@ -374,6 +453,10 @@ class Smoke
         };
         timer.Start();
         app.Run(window);
+        Check(!(bool)Field(window, "menuTicking") && Field(window, "menuLayer") == null &&
+            Field(window, "menuPlane") == null &&
+            ((System.Windows.Media.ImageBrush)Field(window, "shadowBrush")).ImageSource == null,
+            "Menu release on shutdown");
         Check((int)Field(window, "gpuState") == 2, "GPU shutdown ownership");
         Console.WriteLine("WPF dispatcher stopped");
         return result;
